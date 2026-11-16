@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+use Mindtwo\Flipbook\Assets;
+use Mindtwo\Flipbook\Builder;
+use Mindtwo\Flipbook\Exceptions\ConversionFailed;
+use Mindtwo\Flipbook\Manifest;
+use Mindtwo\Flipbook\Options;
+use Mindtwo\Flipbook\Poppler;
+
+beforeEach(function () {
+    if (! (new Poppler)->available()) {
+        $this->markTestSkipped('poppler-utils are not installed.');
+    }
+
+    $this->target = sys_get_temp_dir().'/mt-flipbook-test-'.bin2hex(random_bytes(4));
+});
+
+afterEach(function () {
+    Builder::deleteDirectory($this->target ?? '');
+});
+
+it('converts a pdf into page images, text and a manifest', function () {
+    $progress = [];
+    $manifest = (new Builder(new Options([200, 400])))->build(
+        __DIR__.'/../fixtures/sample.pdf',
+        $this->target,
+        progress: function (int $done, int $total) use (&$progress) {
+            $progress[] = "{$done}/{$total}";
+        },
+    );
+
+    $format = (new Options)->imageFormat();
+
+    expect($manifest->pageCount())->toBe(3)
+        ->and($manifest->title)->toBe('Testmagazin')
+        ->and($manifest->width)->toBe(420)
+        ->and($manifest->tagged)->toBeFalse()
+        ->and($progress)->toBe(['1/3', '2/3', '3/3'])
+        ->and($manifest->pages[0]['src'])->toBe("pages/page-001-200.{$format}")
+        ->and($manifest->pages[0]['srcset'])->toBe("pages/page-001-200.{$format} 200w, pages/page-001-400.{$format} 400w")
+        ->and($manifest->pages[1]['text'])->toContain('Zweiter Absatz')
+        ->and(is_file("{$this->target}/pages/page-003-400.{$format}"))->toBeTrue()
+        ->and(getimagesize("{$this->target}/pages/page-001-200.{$format}")[0] ?? null)->toBe(200)
+        ->and(Manifest::fromJson((string) file_get_contents("{$this->target}/flipbook.json"))?->pageCount())->toBe(3);
+});
+
+it('prefers an explicit title', function () {
+    $manifest = (new Builder(new Options([200])))->build(__DIR__.'/../fixtures/sample.pdf', $this->target, 'Ausgabe 01');
+
+    expect($manifest->title)->toBe('Ausgabe 01');
+});
+
+it('rejects pdfs above the page limit and leaves nothing behind', function () {
+    expect(fn () => (new Builder(new Options([200], maxPages: 2)))->build(__DIR__.'/../fixtures/sample.pdf', $this->target))
+        ->toThrow(ConversionFailed::class, 'limit is 2');
+
+    expect(is_dir($this->target))->toBeFalse();
+});
+
+it('rejects files that are not pdfs', function () {
+    $file = tempnam(sys_get_temp_dir(), 'mt');
+    file_put_contents((string) $file, 'no pdf');
+
+    expect(fn () => (new Builder)->build((string) $file, $this->target))->toThrow(ConversionFailed::class);
+    @unlink((string) $file);
+});
+
+it('reports missing tools in plain words', function () {
+    $poppler = new Poppler(new Options(binaries: ['pdfinfo' => '/nonexistent/pdfinfo']));
+
+    expect(fn () => $poppler->info(__DIR__.'/../fixtures/sample.pdf'))
+        ->toThrow(ConversionFailed::class, 'poppler-utils are not installed');
+});
+
+it('publishes the viewer assets', function () {
+    $copied = Assets::publish($this->target);
+
+    expect($copied)->toHaveCount(2)
+        ->and(file_get_contents("{$this->target}/flipbook.js"))->toContain('MtFlipbook')
+        ->and(Assets::version())->toHaveLength(10);
+});

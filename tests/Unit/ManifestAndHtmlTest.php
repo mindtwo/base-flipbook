@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+use Mindtwo\Flipbook\Html;
+use Mindtwo\Flipbook\Manifest;
+use Mindtwo\Flipbook\Options;
+
+function manifest(): Manifest
+{
+    return new Manifest('Magazin', 539, 675, false, [
+        ['number' => 1, 'src' => 'pages/page-001-800.webp', 'srcset' => 'pages/page-001-800.webp 800w', 'text' => "Titel\n\nZweiter <Absatz>"],
+        ['number' => 2, 'src' => 'pages/page-002-800.webp', 'srcset' => '', 'text' => ''],
+    ]);
+}
+
+it('round-trips the manifest through json', function () {
+    $copy = Manifest::fromJson(manifest()->toJson());
+
+    expect($copy?->toArray())->toBe(manifest()->toArray())
+        ->and(Manifest::fromJson('not json'))->toBeNull()
+        ->and(Manifest::fromJson('{"title":"x"}'))->toBeNull();
+});
+
+it('renders the viewer with an escaped server-side text version', function () {
+    $html = Html::viewer(manifest(), '/flipbooks/a/flipbook.json', [
+        'id' => 'fb-1',
+        'pdf_url' => '/assets/magazin.pdf',
+        'pdf_size' => '2,6 MB',
+    ]);
+
+    expect($html)
+        ->toContain('data-flipbook-src="/flipbooks/a/flipbook.json"')
+        ->toContain('data-pdf="/assets/magazin.pdf"')
+        ->toContain('data-pdf-size="2,6 MB"')
+        ->toContain('<h2>Seite 1</h2><p>Titel</p><p>Zweiter &lt;Absatz&gt;</p>')
+        ->toContain('<p>Diese Seite enthält keinen Text.</p>')
+        ->not->toContain('<Absatz>');
+});
+
+it('omits the download when no pdf url is given and speaks english on request', function () {
+    $html = Html::viewer(manifest(), '/f.json', ['lang' => 'en', 'pdf_size' => '1 MB']);
+
+    expect($html)->not->toContain('data-pdf')
+        ->toContain('<h2>Page 1</h2>');
+});
+
+it('renders a placeholder that keeps the pdf reachable', function () {
+    $html = Html::placeholder(['title' => 'Magazin', 'processing' => true, 'pdf_url' => '/m.pdf', 'pdf_size' => '2 MB']);
+
+    expect($html)->toContain('wird gerade vorbereitet')
+        ->toContain('<a href="/m.pdf" download>PDF herunterladen (2 MB)</a>');
+});
+
+it('formats file sizes per language', function () {
+    expect(Html::fileSize(2_726_297))->toBe('2,6 MB')
+        ->and(Html::fileSize(2_726_297, 'en'))->toBe('2.6 MB')
+        ->and(Html::fileSize(512_000))->toBe('500 KB');
+});
+
+it('sorts widths and rejects unusable ones', function () {
+    expect((new Options([1600, 800, 800, 20]))->widths)->toBe([800, 1600]);
+    new Options([10]);
+})->throws(InvalidArgumentException::class);

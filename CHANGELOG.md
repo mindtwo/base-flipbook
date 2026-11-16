@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to `mindtwo/base-flipbook` will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 1.0.0 - unreleased
+
+### Added
+
+- `Builder`: converts a PDF into page images (WebP, JPEG fallback) in several widths, the text of every page and a `flipbook.json` manifest; progress callback, page limit, clean-up on failure.
+- `Poppler`: shell-free wrapper around `pdfinfo`, `pdftoppm` and `pdftotext` with timeouts and readable errors.
+- `PageText`: turns pdftotext output into paragraphs (joins lines, removes hyphenation).
+- `Html`: server-side viewer markup with an escaped text version, a placeholder while converting, and asset tags (German and English).
+- `Assets`: the bundled viewer (StPageFlip 2.0.7, MIT) for platform packages to publish.
+- Viewer: double pages on desktop, single pages on phones, floating toolbar, side arrows, keyboard control, live announcements, text version, full screen, deep links (`#seite-12`), reading progress, `prefers-reduced-motion`, light and dark variant, styling through CSS custom properties.
+- CLI `vendor/bin/flipbook` (`build`, `assets`, `check`) for platforms without a dedicated package.

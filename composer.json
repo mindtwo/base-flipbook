@@ -1,0 +1,73 @@
+{
+    "name": "mindtwo/base-flipbook",
+    "description": "Framework-agnostic core of the mindtwo flipbook packages: turns a PDF into page images, page text and a manifest, and ships the accessible page-flip viewer.",
+    "keywords": [
+        "mindtwo",
+        "flipbook",
+        "pdf",
+        "page-flip",
+        "accessibility"
+    ],
+    "homepage": "https://github.com/mindtwo/base-flipbook",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "mindtwo GmbH",
+            "email": "info@mindtwo.de",
+            "homepage": "https://www.mindtwo.de",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "ext-gd": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.13",
+        "pestphp/pest": "^2.34|^3.0|^4.0",
+        "phpstan/phpstan": "^1.11|^2.0",
+        "phpstan/phpstan-deprecation-rules": "^1.1|^2.0"
+    },
+    "suggest": {
+        "ext-gd": "WebP output needs GD with WebP support; otherwise JPEG is written."
+    },
+    "autoload": {
+        "psr-4": {
+            "Mindtwo\\Flipbook\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Mindtwo\\Flipbook\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/flipbook"
+    ],
+    "scripts": {
+        "analyse": "vendor/bin/phpstan analyse",
+        "format": "vendor/bin/pint",
+        "lint": "vendor/bin/pint --test",
+        "test": "vendor/bin/pest",
+        "build-assets": "bin/build-assets.sh",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

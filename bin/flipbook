@@ -1,0 +1,85 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Command line tool for platforms without a dedicated package (TYPO3, Laravel, static sites).
+ *
+ *   vendor/bin/flipbook build <file.pdf> <output-dir> [--title="…"] [--widths=800,1600] [--format=webp|jpg]
+ *   vendor/bin/flipbook assets <public-dir>
+ *   vendor/bin/flipbook check
+ */
+
+foreach ([__DIR__.'/../vendor/autoload.php', __DIR__.'/../../../autoload.php'] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+
+use Mindtwo\Flipbook\Assets;
+use Mindtwo\Flipbook\Builder;
+use Mindtwo\Flipbook\Exceptions\ConversionFailed;
+use Mindtwo\Flipbook\Options;
+use Mindtwo\Flipbook\Poppler;
+
+$args = array_slice($argv, 1);
+$flags = [];
+$positional = [];
+foreach ($args as $arg) {
+    if (str_starts_with($arg, '--') && str_contains($arg, '=')) {
+        [$key, $value] = explode('=', substr($arg, 2), 2);
+        $flags[$key] = $value;
+    } else {
+        $positional[] = $arg;
+    }
+}
+
+$command = array_shift($positional) ?? 'help';
+$options = new Options(
+    widths: isset($flags['widths']) ? array_map('intval', explode(',', $flags['widths'])) : [800, 1600],
+    format: $flags['format'] ?? 'webp',
+);
+
+try {
+    switch ($command) {
+        case 'build':
+            [$pdf, $target] = $positional + [null, null];
+            if (! $pdf || ! $target) {
+                fwrite(STDERR, "Usage: flipbook build <file.pdf> <output-dir> [--title=…]\n");
+                exit(2);
+            }
+            $manifest = (new Builder($options))->build($pdf, $target, $flags['title'] ?? '', function (int $done, int $total): void {
+                fwrite(STDOUT, "\rPage {$done}/{$total}");
+            });
+            fwrite(STDOUT, "\nDone: {$manifest->pageCount()} pages in {$target}\n");
+            if (! $manifest->tagged) {
+                fwrite(STDOUT, "Note: the PDF is not tagged. Export it as PDF/UA for full accessibility.\n");
+            }
+            exit(0);
+
+        case 'assets':
+            $target = $positional[0] ?? null;
+            if (! $target) {
+                fwrite(STDERR, "Usage: flipbook assets <public-dir>\n");
+                exit(2);
+            }
+            foreach (Assets::publish($target) as $file) {
+                fwrite(STDOUT, "Published {$file}\n");
+            }
+            exit(0);
+
+        case 'check':
+            $ok = (new Poppler($options))->available();
+            fwrite(STDOUT, ($ok ? 'poppler-utils found' : 'poppler-utils missing').', image format: '.$options->imageFormat()."\n");
+            exit($ok ? 0 : 1);
+
+        default:
+            fwrite(STDOUT, "mindtwo flipbook\n\n  flipbook build <file.pdf> <output-dir> [--title=…] [--widths=800,1600] [--format=webp|jpg]\n  flipbook assets <public-dir>\n  flipbook check\n");
+            exit($command === 'help' ? 0 : 2);
+    }
+} catch (ConversionFailed $e) {
+    fwrite(STDERR, 'Error: '.$e->getMessage()."\n");
+    exit(1);
+}
