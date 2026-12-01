@@ -199,7 +199,6 @@
       minWidth: 300, maxWidth: 2000, minHeight: Math.round(300 * data.height / data.width), maxHeight: 2500,
       showCover: true,
       usePortrait: true,
-      mobileScrollSupport: false,
       maxShadowOpacity: 0.4,
       flippingTime: this.reduceMotion ? 1 : 700,
       startPage: start - 1,
