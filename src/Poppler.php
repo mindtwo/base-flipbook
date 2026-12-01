@@ -27,8 +27,14 @@ final class Poppler
 
     public function info(string $pdf): PdfInfo
     {
-        return PdfInfo::fromPdfinfoOutput($this->run([$this->options->binary('pdfinfo'), $pdf]))
-            ?? throw ConversionFailed::unreadable();
+        [$exitCode, $output, $error] = $this->execute([$this->options->binary('pdfinfo'), $pdf]);
+
+        // pdfinfo fails for files that are no PDF, are damaged or need a password to open.
+        if ($exitCode !== 0) {
+            throw str_contains($error, 'Incorrect password') ? ConversionFailed::encrypted() : ConversionFailed::unreadable();
+        }
+
+        return PdfInfo::fromPdfinfoOutput($output) ?? throw ConversionFailed::unreadable();
     }
 
     /**
@@ -107,6 +113,23 @@ final class Poppler
      */
     private function run(array $command): string
     {
+        [$exitCode, $output, $error] = $this->execute($command);
+
+        if ($exitCode !== 0) {
+            throw ConversionFailed::processFailed(basename($command[0]), $error);
+        }
+
+        return $output;
+    }
+
+    /**
+     * Runs a command without a shell. Throws only if the tool is missing or times out.
+     *
+     * @param  list<string>  $command
+     * @return array{0: int, 1: string, 2: string} exit code, output and error output
+     */
+    private function execute(array $command): array
+    {
         // A missing binary raises a warning on some systems; it is reported as ConversionFailed instead.
         set_error_handler(static fn (): bool => true);
         try {
@@ -149,10 +172,6 @@ final class Poppler
             throw ConversionFailed::toolsMissing($command[0]);
         }
 
-        if ($status['exitcode'] !== 0) {
-            throw ConversionFailed::processFailed(basename($command[0]), trim($error));
-        }
-
-        return $output;
+        return [$status['exitcode'], $output, $error];
     }
 }

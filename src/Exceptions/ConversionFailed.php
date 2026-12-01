@@ -21,6 +21,11 @@ final class ConversionFailed extends RuntimeException
         return new self('The file is not a readable PDF.');
     }
 
+    public static function encrypted(): self
+    {
+        return new self('The PDF is protected by a password. Upload a version without password protection.');
+    }
+
     public static function targetNotEmpty(): self
     {
         return new self('The target directory is not empty. Convert into a new or empty directory.');
@@ -31,8 +36,14 @@ final class ConversionFailed extends RuntimeException
         return new self("The PDF has {$pages} pages, the limit is {$max}.");
     }
 
+    /**
+     * Tools may print hundreds of lines (one per damaged object); the first ones name the cause.
+     */
     public static function processFailed(string $binary, string $error): self
     {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $error)), fn (string $line): bool => $line !== ''));
+        $error = implode("\n", array_slice($lines, 0, 3)).(count($lines) > 3 ? "\n…" : '');
+
         return new self(trim($binary.': '.($error !== '' ? $error : 'unknown error')));
     }
 }

@@ -19,7 +19,19 @@ beforeEach(function () {
 
 afterEach(function () {
     Builder::deleteDirectory($this->target ?? '');
+    is_file(($this->target ?? '').'-tool') && unlink($this->target.'-tool');
 });
+
+/**
+ * Writes an executable shell script that stands in for a poppler tool.
+ */
+function fakeTool(string $path, string $script): string
+{
+    file_put_contents($path, "#!/bin/sh\n{$script}\n");
+    chmod($path, 0755);
+
+    return $path;
+}
 
 /**
  * Failed writes raise a PHP warning before the code under test turns them into an exception.
@@ -155,8 +167,24 @@ it('rejects files that are not pdfs', function () {
     $file = tempnam(sys_get_temp_dir(), 'mt');
     file_put_contents((string) $file, 'no pdf');
 
-    expect(fn () => (new Builder)->build((string) $file, $this->target))->toThrow(ConversionFailed::class);
+    expect(fn () => (new Builder)->build((string) $file, $this->target))->toThrow(ConversionFailed::class, 'not a readable PDF');
     @unlink((string) $file);
+});
+
+it('reports password-protected pdfs in plain words', function () {
+    $pdfinfo = fakeTool("{$this->target}-tool", 'echo "Command Line Error: Incorrect password" >&2; exit 1');
+
+    expect(fn () => (new Poppler(new Options(binaries: ['pdfinfo' => $pdfinfo])))->info(__DIR__.'/../fixtures/sample.pdf'))
+        ->toThrow(ConversionFailed::class, 'protected by a password');
+});
+
+it('keeps long tool errors short', function () {
+    $pdftoppm = fakeTool("{$this->target}-tool", 'i=0; while [ $i -lt 500 ]; do echo "Syntax Error ($i): Illegal character" >&2; i=$((i+1)); done; exit 1');
+
+    expect(fn () => (new Builder(new Options([200], binaries: ['pdftoppm' => $pdftoppm])))->build(__DIR__.'/../fixtures/sample.pdf', $this->target))
+        ->toThrow(function (ConversionFailed $e) {
+            expect($e->getMessage())->toBe(basename($this->target)."-tool: Syntax Error (0): Illegal character\nSyntax Error (1): Illegal character\nSyntax Error (2): Illegal character\n…");
+        });
 });
 
 it('reports missing tools in plain words', function () {
