@@ -20,17 +20,18 @@ foreach ([__DIR__.'/../vendor/autoload.php', __DIR__.'/../../../autoload.php'] a
 
 use Mindtwo\Flipbook\Assets;
 use Mindtwo\Flipbook\Builder;
-use Mindtwo\Flipbook\Exceptions\ConversionFailed;
 use Mindtwo\Flipbook\Manifest;
 use Mindtwo\Flipbook\Options;
 use Mindtwo\Flipbook\Poppler;
 
-$args = array_slice($argv, 1);
+// Options as --title="…" or --title "…"
+$args = array_slice($argv ?? [], 1);
 $flags = [];
 $positional = [];
-foreach ($args as $arg) {
-    if (str_starts_with($arg, '--') && str_contains($arg, '=')) {
-        [$key, $value] = explode('=', substr($arg, 2), 2);
+while ($args !== []) {
+    $arg = array_shift($args);
+    if (str_starts_with($arg, '--')) {
+        [$key, $value] = str_contains($arg, '=') ? explode('=', substr($arg, 2), 2) : [substr($arg, 2), array_shift($args) ?? ''];
         $flags[$key] = $value;
     } else {
         $positional[] = $arg;
@@ -38,7 +39,7 @@ foreach ($args as $arg) {
 }
 
 $command = array_shift($positional) ?? 'help';
-$options = new Options(
+$options = fn (): Options => new Options(
     widths: isset($flags['widths']) ? array_map('intval', explode(',', $flags['widths'])) : [800, 1600],
     format: $flags['format'] ?? 'webp',
 );
@@ -64,7 +65,7 @@ try {
             // Build next to the target and switch over once the build is complete, so the current
             // edition stays online during the conversion and survives a failed one.
             $build = $target.'.build-'.bin2hex(random_bytes(4));
-            $manifest = (new Builder($options))->build($pdf, $build, $flags['title'] ?? '', function (int $done, int $total): void {
+            $manifest = (new Builder($options()))->build($pdf, $build, $flags['title'] ?? '', function (int $done, int $total): void {
                 fwrite(STDOUT, "\rPage {$done}/{$total}");
             });
 
@@ -100,15 +101,15 @@ try {
             exit(0);
 
         case 'check':
-            $ok = (new Poppler($options))->available();
-            fwrite(STDOUT, ($ok ? 'poppler-utils found' : 'poppler-utils missing').', image format: '.$options->imageFormat()."\n");
+            $ok = (new Poppler($options()))->available();
+            fwrite(STDOUT, ($ok ? 'poppler-utils found' : 'poppler-utils missing').', image format: '.$options()->imageFormat()."\n");
             exit($ok ? 0 : 1);
 
         default:
             fwrite(STDOUT, "mindtwo flipbook\n\n  flipbook build <file.pdf> <output-dir> [--title=…] [--widths=800,1600] [--format=webp|jpg]\n  flipbook assets <public-dir>\n  flipbook check\n");
             exit($command === 'help' ? 0 : 2);
     }
-} catch (ConversionFailed $e) {
+} catch (Throwable $e) {
     fwrite(STDERR, 'Error: '.$e->getMessage()."\n");
     exit(1);
 }

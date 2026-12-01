@@ -11,6 +11,8 @@ final class Assets
 {
     public const FILES = ['flipbook.js', 'flipbook.css'];
 
+    private static ?string $version = null;
+
     public static function directory(): string
     {
         return dirname(__DIR__).'/resources/dist';
@@ -21,34 +23,41 @@ final class Assets
         return self::directory().'/'.$file;
     }
 
-    /** Changes whenever the bundled files change; use it for cache busting. */
+    /** Changes whenever the bundled files change; use it for cache busting. Cached per process. */
     public static function version(): string
     {
-        $hash = '';
-        foreach (self::FILES as $file) {
-            $hash .= (string) @md5_file(self::path($file));
+        if (self::$version === null) {
+            $hash = '';
+            foreach (self::FILES as $file) {
+                $hash .= (string) @md5_file(self::path($file));
+            }
+
+            self::$version = substr(md5($hash), 0, 10);
         }
 
-        return substr(md5($hash), 0, 10);
+        return self::$version;
     }
 
     /**
-     * Copies the viewer files into a public directory. Returns the copied paths.
+     * Copies the viewer files into a public directory. Returns the copied paths and throws if a
+     * file cannot be copied.
      *
      * @return list<string>
      */
     public static function publish(string $target): array
     {
-        if (! is_dir($target) && ! mkdir($target, 0775, true) && ! is_dir($target)) {
+        if (! is_dir($target) && ! @mkdir($target, 0775, true) && ! is_dir($target)) {
             throw new \RuntimeException("Directory {$target} could not be created.");
         }
 
         $copied = [];
         foreach (self::FILES as $file) {
             $destination = rtrim($target, '/').'/'.$file;
-            if (copy(self::path($file), $destination)) {
-                $copied[] = $destination;
+            if (! @copy(self::path($file), $destination)) {
+                throw new \RuntimeException("{$destination} could not be written.");
             }
+
+            $copied[] = $destination;
         }
 
         return $copied;

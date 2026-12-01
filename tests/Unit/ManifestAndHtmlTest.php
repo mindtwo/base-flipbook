@@ -60,7 +60,22 @@ it('renders a placeholder that keeps the pdf reachable', function () {
 it('formats file sizes per language', function () {
     expect(Html::fileSize(2_726_297))->toBe('2,6 MB')
         ->and(Html::fileSize(2_726_297, 'en'))->toBe('2.6 MB')
-        ->and(Html::fileSize(512_000))->toBe('500 KB');
+        ->and(Html::fileSize(512_000))->toBe('500 KB')
+        ->and(Html::fileSize(300))->toBe('1 KB')
+        ->and(Html::fileSize(0))->toBe('');
+});
+
+it('maps the configuration array and ignores empty binaries', function () {
+    $options = Options::fromArray([
+        'widths' => [400],
+        'process_timeout' => 30,
+        'binaries' => ['pdfinfo' => '', 'pdftoppm' => '/opt/poppler/pdftoppm'],
+    ]);
+
+    expect($options->widths)->toBe([400])
+        ->and($options->processTimeout)->toBe(30)
+        ->and($options->binary('pdfinfo'))->toBe('pdfinfo')
+        ->and($options->binary('pdftoppm'))->toBe('/opt/poppler/pdftoppm');
 });
 
 it('sorts widths and rejects unusable ones', function () {

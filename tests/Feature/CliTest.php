@@ -44,6 +44,23 @@ it('builds a flipbook into a new directory', function () {
         ->and(glob($this->target.'.*'))->toBe([]);
 });
 
+it('accepts options with a space instead of an equals sign', function () {
+    [$code] = flipbookCli('build', __DIR__.'/../fixtures/sample.pdf', $this->target, '--widths', '200', '--title', 'Edition 1');
+
+    expect($code)->toBe(0)
+        ->and(flipbookTitle($this->target))->toBe('Edition 1');
+});
+
+it('reports invalid options as an error without breaking help', function () {
+    [$code, $output] = flipbookCli('build', __DIR__.'/../fixtures/sample.pdf', $this->target, '--widths=abc');
+    [$helpCode] = flipbookCli('help', '--widths=abc');
+
+    expect($code)->toBe(1)
+        ->and($output)->toBe('Error: At least one image width of 100 px or more is required.')
+        ->and($helpCode)->toBe(0)
+        ->and(glob($this->target.'*'))->toBe([]);
+});
+
 it('replaces an existing flipbook once the new one is complete', function () {
     flipbookCli('build', __DIR__.'/../fixtures/sample.pdf', $this->target, '--widths=200', '--title=Edition 1');
     [$code] = flipbookCli('build', __DIR__.'/../fixtures/sample.pdf', $this->target, '--widths=200', '--title=Edition 2');

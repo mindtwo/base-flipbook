@@ -40,8 +40,9 @@ final class Options
      */
     public static function fromArray(array $config): self
     {
+        // An empty value, e.g. from an unset environment variable, means the default binary.
         /** @var array{pdfinfo?: string, pdftoppm?: string, pdftotext?: string} $binaries */
-        $binaries = array_filter((array) ($config['binaries'] ?? []), 'is_string');
+        $binaries = array_filter((array) ($config['binaries'] ?? []), fn (mixed $binary): bool => is_string($binary) && $binary !== '');
 
         return new self(
             widths: array_values(array_map('intval', (array) ($config['widths'] ?? [800, 1600]))),
@@ -49,6 +50,7 @@ final class Options
             quality: (int) ($config['quality'] ?? 80),
             maxPages: (int) ($config['max_pages'] ?? 400),
             binaries: $binaries,
+            processTimeout: (int) ($config['process_timeout'] ?? 120),
         );
     }
 

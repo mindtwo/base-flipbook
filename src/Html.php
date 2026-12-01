@@ -96,13 +96,20 @@ final class Html
             .'<script src="'.self::e("{$base}/flipbook.js?v={$version}").'" defer></script>';
     }
 
+    /**
+     * E.g. "2,6 MB"; '' for 0 bytes, an unknown size (e.g. offloaded media) that is not shown.
+     */
     public static function fileSize(int $bytes, string $lang = 'de'): string
     {
+        if ($bytes <= 0) {
+            return '';
+        }
+
         [$decimal, $thousands] = str_starts_with($lang, 'de') ? [',', '.'] : ['.', ','];
 
         return $bytes >= 1048576
             ? number_format($bytes / 1048576, 1, $decimal, $thousands).' MB'
-            : number_format(max(1, $bytes) / 1024, 0, $decimal, $thousands).' KB';
+            : number_format(max(1, $bytes / 1024), 0, $decimal, $thousands).' KB';
     }
 
     /**

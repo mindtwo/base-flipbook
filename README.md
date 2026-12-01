@@ -80,7 +80,12 @@ use Mindtwo\Flipbook\Html;
 use Mindtwo\Flipbook\Manifest;
 use Mindtwo\Flipbook\Options;
 
-$options = Options::fromArray(['widths' => [800, 1600], 'format' => 'webp', 'max_pages' => 400]);
+$options = Options::fromArray([
+    'widths' => [800, 1600],
+    'format' => 'webp',
+    'max_pages' => 400,
+    'process_timeout' => 120, // seconds per poppler call
+]);
 
 // Convert (run this in a background job: about 1–2 s per page)
 $manifest = (new Builder($options))->build(

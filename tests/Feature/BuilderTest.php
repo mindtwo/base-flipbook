@@ -194,10 +194,33 @@ it('reports missing tools in plain words', function () {
         ->toThrow(ConversionFailed::class, 'poppler-utils are not installed');
 });
 
+it('reports the tools as unavailable when one of them is missing', function () {
+    expect((new Poppler)->available())->toBeTrue()
+        ->and((new Poppler(new Options(binaries: ['pdftotext' => '/nonexistent/pdftotext'])))->available())->toBeFalse();
+});
+
+it('stops a tool that runs longer than the timeout', function () {
+    $pdftoppm = fakeTool("{$this->target}-tool", 'exec sleep 10');
+    $started = microtime(true);
+
+    expect(fn () => (new Builder(new Options([200], processTimeout: 1, binaries: ['pdftoppm' => $pdftoppm])))->build(__DIR__.'/../fixtures/sample.pdf', $this->target))
+        ->toThrow(ConversionFailed::class, basename($this->target).'-tool: timed out');
+
+    expect(microtime(true) - $started)->toBeLessThan(5)
+        ->and(file_exists($this->target))->toBeFalse();
+});
+
 it('publishes the viewer assets', function () {
     $copied = Assets::publish($this->target);
 
     expect($copied)->toHaveCount(2)
         ->and(file_get_contents("{$this->target}/flipbook.js"))->toContain('MtFlipbook')
         ->and(Assets::version())->toHaveLength(10);
+});
+
+it('fails when a viewer file cannot be published', function () {
+    mkdir("{$this->target}/flipbook.css", 0775, true);
+
+    expect(fn () => withoutWarnings(fn () => Assets::publish($this->target)))
+        ->toThrow(RuntimeException::class, 'flipbook.css could not be written');
 });

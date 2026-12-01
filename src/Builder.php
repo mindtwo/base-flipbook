@@ -21,14 +21,9 @@ final class Builder
 {
     private readonly Poppler $poppler;
 
-    public function __construct(private readonly Options $options = new Options, ?Poppler $poppler = null)
+    public function __construct(private readonly Options $options = new Options)
     {
-        $this->poppler = $poppler ?? new Poppler($options);
-    }
-
-    public function poppler(): Poppler
-    {
-        return $this->poppler;
+        $this->poppler = new Poppler($options);
     }
 
     /**

@@ -14,10 +14,13 @@ final class Poppler
 {
     public function __construct(private readonly Options $options = new Options) {}
 
+    /** Whether pdfinfo, pdftoppm and pdftotext can all be run. */
     public function available(): bool
     {
         try {
-            $this->run([$this->options->binary('pdftoppm'), '-v']);
+            foreach (['pdfinfo', 'pdftoppm', 'pdftotext'] as $tool) {
+                $this->run([$this->options->binary($tool), '-v']);
+            }
 
             return true;
         } catch (ConversionFailed) {
@@ -147,26 +150,31 @@ final class Poppler
         $output = $error = '';
         $deadline = time() + $this->options->processTimeout;
 
-        do {
+        try {
+            do {
+                $output .= (string) stream_get_contents($pipes[1]);
+                $error .= (string) stream_get_contents($pipes[2]);
+                $status = proc_get_status($process);
+
+                if ($status['running'] && time() > $deadline) {
+                    // SIGKILL, so proc_close() below cannot wait for a tool that ignores SIGTERM.
+                    proc_terminate($process, 9);
+                    throw ConversionFailed::processFailed(basename($command[0]), 'timed out');
+                }
+
+                if ($status['running']) {
+                    usleep(20000);
+                }
+            } while ($status['running']);
+
             $output .= (string) stream_get_contents($pipes[1]);
             $error .= (string) stream_get_contents($pipes[2]);
-            $status = proc_get_status($process);
-
-            if ($status['running'] && time() > $deadline) {
-                proc_terminate($process);
-                throw ConversionFailed::processFailed($command[0], 'timed out');
-            }
-
-            if ($status['running']) {
-                usleep(20000);
-            }
-        } while ($status['running']);
-
-        $output .= (string) stream_get_contents($pipes[1]);
-        $error .= (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($process);
+        } finally {
+            // Also after a timeout: reaps the process and frees the pipes (long-running workers).
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($process);
+        }
 
         if ($status['exitcode'] === 127) {
             throw ConversionFailed::toolsMissing($command[0]);
