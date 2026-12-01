@@ -40,8 +40,8 @@ vendor/bin/flipbook check   # poppler-utils found, image format: webp
 
 ### Command line (any platform)
 
-While the repository is private, add it to the project's `composer.json` first:
-`"repositories": [{ "type": "vcs", "url": "git@github.com:mindtwo/base-flipbook.git" }]`.
+Until the package is published on Packagist, add the repository to the project's `composer.json`
+first: `"repositories": [{ "type": "vcs", "url": "https://github.com/mindtwo/base-flipbook" }]`.
 
 ```bash
 composer require mindtwo/base-flipbook
