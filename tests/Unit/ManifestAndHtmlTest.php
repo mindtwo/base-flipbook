@@ -41,6 +41,11 @@ it('renders the viewer with an escaped server-side text version', function () {
         ->not->toContain('<Absatz>');
 });
 
+it('renders the page headings at the requested level', function () {
+    expect(Html::viewer(manifest(), '/f.json', ['heading_level' => 3]))->toContain('<h3>Seite 1</h3>')->not->toContain('<h2>')
+        ->and(Html::viewer(manifest(), '/f.json', ['heading_level' => 9]))->toContain('<h6>Seite 1</h6>');
+});
+
 it('omits the download when no pdf url is given and speaks english on request', function () {
     $html = Html::viewer(manifest(), '/f.json', ['lang' => 'en', 'pdf_size' => '1 MB']);
 

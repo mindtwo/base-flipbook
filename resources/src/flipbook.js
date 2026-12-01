@@ -86,18 +86,25 @@
     return button.getAttribute('aria-disabled') === 'true';
   }
 
+  function escapeRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
   var instanceCount = 0;
+  var instances = [];
 
   function Flipbook(root, options) {
     this.root = root;
     this.options = options || {};
     this.labels = Object.assign({}, labelsFor(root), this.options.labels || {});
-    var index = ++instanceCount;
-    this.id = root.id || ('mt-flipbook-' + index);
+    this.id = root.id || ('mt-flipbook-' + (++instanceCount));
     root.id = this.id;
-    // First flipbook on a page gets short deep links (#seite-12), others use their id
-    this.hashKey = root.dataset.hashKey || (index === 1 ? 'seite' : this.id + '-seite');
+    // First flipbook on a page gets short deep links (#seite-12), others use their id. The document
+    // order decides, not a counter, so this also holds after navigating in a single-page app.
+    var first = document.querySelector('.mt-flipbook[data-flipbook-src]') === root;
+    this.hashKey = root.dataset.hashKey || (first ? 'seite' : this.id + '-seite');
     this.reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.cleanup = [];
   }
 
   Flipbook.prototype.load = function () {
@@ -107,12 +114,13 @@
     return fetch(src, { credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) {
+        if (self.destroyed) return;
         data.pages.forEach(function (p) {
           p.src = resolve(src, p.src);
-          p.srcset = p.srcset.split(',').map(function (part) {
+          p.srcset = p.srcset ? p.srcset.split(',').map(function (part) {
             var bits = part.trim().split(/\s+/);
-            return resolve(src, bits[0]) + ' ' + bits[1];
-          }).join(', ');
+            return resolve(src, bits[0]) + (bits[1] ? ' ' + bits[1] : '');
+          }).join(', ') : '';
         });
         self.data = data;
         self.build();
@@ -160,7 +168,7 @@
     stage.appendChild(this.sidePrev); stage.appendChild(this.sideNext);
 
     // Floating toolbar
-    var bar = el('div', { 'class': 'mt-flipbook__controls', role: 'toolbar', 'aria-label': L.toolbar });
+    var bar = el('div', { 'class': 'mt-flipbook__controls', role: 'group', 'aria-label': L.toolbar });
     this.prevBtn = el('button', { type: 'button', 'class': 'mt-flipbook__btn', 'aria-label': L.prev, 'data-tip': L.prev }, icon('prev'));
     this.nextBtn = el('button', { type: 'button', 'class': 'mt-flipbook__btn', 'aria-label': L.next, 'data-tip': L.next }, icon('next'));
     var gotoLabel = el('label', { 'class': 'mt-flipbook__goto' });
@@ -234,7 +242,7 @@
       if (e.key === 'ArrowRight') { self.pageFlip.flipNext(); e.preventDefault(); }
       if (e.key === 'ArrowLeft') { self.pageFlip.flipPrev(); e.preventDefault(); }
     });
-    window.addEventListener('hashchange', function () {
+    this.listen(window, 'hashchange', function () {
       var n = self.pageFromHash();
       if (n && self.visiblePages().indexOf(n) === -1) self.goTo(n);
     });
@@ -245,7 +253,7 @@
       this.fsBtn.addEventListener('click', function () {
         document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
       });
-      document.addEventListener('fullscreenchange', function () {
+      this.listen(document, 'fullscreenchange', function () {
         self.fsBtn.setAttribute('aria-pressed', String(document.fullscreenElement === root));
         window.dispatchEvent(new Event('resize'));
       });
@@ -256,12 +264,26 @@
     this.update(false, true);
   };
 
+  // Listeners outside the root, removed by destroy()
+  Flipbook.prototype.listen = function (target, type, handler) {
+    target.addEventListener(type, handler);
+    this.cleanup.push(function () { target.removeEventListener(type, handler); });
+  };
+
+  Flipbook.prototype.destroy = function () {
+    this.destroyed = true;
+    this.cleanup.forEach(function (remove) { remove(); });
+    this.cleanup = [];
+    if (this.pageFlip) this.pageFlip.destroy();
+  };
+
   Flipbook.prototype.buildTextSection = function () {
     var L = this.labels;
+    var heading = 'h' + (/^[2-6]$/.test(this.root.dataset.headingLevel || '') ? this.root.dataset.headingLevel : '2');
     var section = el('section', { 'class': 'mt-flipbook__text', 'data-flipbook-text': '', hidden: '' });
     this.data.pages.forEach(function (p) {
       var art = el('article', { 'data-page': String(p.number) });
-      art.appendChild(el('h2')).textContent = L.page + ' ' + p.number;
+      art.appendChild(el(heading)).textContent = L.page + ' ' + p.number;
       (p.text || L.noText).split('\n\n').forEach(function (t) { art.appendChild(el('p')).textContent = t; });
       section.appendChild(art);
     });
@@ -269,7 +291,7 @@
   };
 
   Flipbook.prototype.pageFromHash = function () {
-    var m = location.hash.match(new RegExp('^#' + this.hashKey + '-(\\d+)$'));
+    var m = location.hash.match(new RegExp('^#' + escapeRegExp(this.hashKey) + '-(\\d+)$'));
     return m ? Math.min(this.count, Math.max(1, parseInt(m[1], 10))) : null;
   };
 
@@ -277,7 +299,9 @@
     range = range == null ? 4 : range;
     for (var i = Math.max(0, index - range); i <= Math.min(this.count - 1, index + range); i++) {
       var img = this.imgs[i];
-      if (!img.getAttribute('src')) { img.srcset = img.dataset.srcset; img.src = img.dataset.src; }
+      if (img.getAttribute('src')) continue;
+      if (img.dataset.srcset) img.srcset = img.dataset.srcset;
+      img.src = img.dataset.src;
     }
   };
 
@@ -323,7 +347,7 @@
     var target = this.textSection.querySelector('[data-page="' + this.visiblePages()[0] + '"]');
     if (!target) return;
     target.scrollIntoView({ behavior: this.reduceMotion ? 'auto' : 'smooth' });
-    var h = target.querySelector('h2, h3') || target;
+    var h = target.querySelector('h2, h3, h4, h5, h6') || target;
     h.setAttribute('tabindex', '-1');
     h.focus({ preventScroll: true });
   };
@@ -331,11 +355,23 @@
   function init(scope, options) {
     (scope || document).querySelectorAll('.mt-flipbook[data-flipbook-src]:not([data-flipbook-ready])').forEach(function (node) {
       node.setAttribute('data-flipbook-ready', '');
-      new Flipbook(node, options).load();
+      var flipbook = new Flipbook(node, options);
+      instances.push(flipbook);
+      flipbook.load();
     });
   }
 
-  window.MtFlipbook = { init: init, Flipbook: Flipbook };
+  // For single-page apps: destroys the flipbooks inside scope (all without a scope) and those no
+  // longer on the page. Call it before content is replaced, then init() for the new content.
+  function destroy(scope) {
+    instances = instances.filter(function (flipbook) {
+      if (flipbook.root.isConnected && scope && !scope.contains(flipbook.root)) return true;
+      flipbook.destroy();
+      return false;
+    });
+  }
+
+  window.MtFlipbook = { init: init, destroy: destroy, Flipbook: Flipbook };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); });
   else init();

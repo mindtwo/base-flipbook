@@ -69,8 +69,9 @@ Then embed it in any template:
 ```
 
 Without server-rendered markup the viewer builds the header with the download link and the text
-version from the data attributes and the manifest. For search engines and visitors without
-JavaScript, render them with PHP instead (next section).
+version from the data attributes and the manifest; `data-heading-level="3"` sets the level of its
+page headings (2 to 6, default 2). For search engines and visitors without JavaScript, render them
+with PHP instead (next section).
 
 ### PHP
 
@@ -100,6 +101,7 @@ echo Html::assets('/vendor/flipbook');
 echo Html::viewer($manifest, '/flipbooks/42/v1/flipbook.json', [
     'pdf_url' => '/files/magazine.pdf',
     'pdf_size' => Html::fileSize(filesize('/tmp/upload.pdf')),
+    'heading_level' => 2, // page headings of the text version, 2 to 6
     'lang' => 'de',
 ]);
 ```
@@ -108,6 +110,13 @@ Build into a new directory per conversion and switch over once `build()` returns
 seeing the previous edition while a new one is converted. `build()` refuses a target directory that
 is not empty. If it fails, it removes what it wrote and throws `ConversionFailed` with a message
 that is safe to show to editors; a directory that existed before is never deleted.
+
+### Content loaded later
+
+The viewer starts flipbooks on `DOMContentLoaded`. For content swapped in later (Turbo, Livewire
+`wire:navigate`, Swup, Barba), call `MtFlipbook.destroy(container)` before the old content is
+removed and `MtFlipbook.init(container)` after the new content is in place. Without an argument,
+both act on the whole document.
 
 ### Styling
 

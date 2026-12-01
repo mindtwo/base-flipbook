@@ -14,6 +14,9 @@ final class Html
     private const DOWNLOAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>';
 
     /**
+     * heading_level (2 to 6, default 2) fits the page headings of the text version into the outline
+     * of the page around the flipbook.
+     *
      * @param  array{
      *     id?: string,
      *     class?: string,
@@ -21,6 +24,7 @@ final class Html
      *     pdf_url?: string|null,
      *     pdf_size?: string|null,
      *     hash_key?: string|null,
+     *     heading_level?: int,
      *     lang?: string,
      * }  $options
      */
@@ -48,9 +52,10 @@ final class Html
         }
 
         $html .= '</div><section class="mt-flipbook__text" data-flipbook-text hidden aria-label="'.self::e($lang['text'].': '.$title).'">';
+        $heading = 'h'.min(6, max(2, (int) ($options['heading_level'] ?? 2)));
 
         foreach ($manifest->pages as $page) {
-            $html .= '<article data-page="'.$page['number'].'"><h2>'.self::e($lang['page'].' '.$page['number']).'</h2>';
+            $html .= '<article data-page="'.$page['number'].'"><'.$heading.'>'.self::e($lang['page'].' '.$page['number']).'</'.$heading.'>';
             $paragraphs = array_filter(explode("\n\n", $page['text']), fn (string $p): bool => trim($p) !== '');
             foreach ($paragraphs ?: [$lang['no_text']] as $paragraph) {
                 $html .= '<p>'.self::e($paragraph).'</p>';

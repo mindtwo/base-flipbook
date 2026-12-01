@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Builder`: converts a PDF into page images (WebP, JPEG fallback) in several widths, the text of every page and a `flipbook.json` manifest; progress callback, page limit, clean-up on failure.
 - `Poppler`: shell-free wrapper around `pdfinfo`, `pdftoppm` and `pdftotext` with timeouts and readable errors.
 - `PageText`: turns pdftotext output into paragraphs (joins lines, removes hyphenation).
-- `Html`: server-side viewer markup with the title, the download link and an escaped text version, a placeholder while converting, and asset tags (German and English).
+- `Html`: server-side viewer markup with the title, the download link and an escaped text version (configurable heading level), a placeholder while converting, and asset tags (German and English).
 - `Assets`: the bundled viewer (StPageFlip 2.0.7, MIT) for platform packages to publish.
-- Viewer: double pages on desktop, single pages on phones, floating toolbar, side arrows, keyboard control, live announcements, text version, full screen, deep links (`#seite-12`), reading progress, `prefers-reduced-motion`, light and dark variant, styling through CSS custom properties.
+- Viewer: double pages on desktop, single pages on phones, floating toolbar, side arrows, keyboard control, live announcements, text version, full screen, deep links (`#seite-12`), reading progress, `prefers-reduced-motion`, light and dark variant, styling through CSS custom properties, `MtFlipbook.init()` and `MtFlipbook.destroy()` for single-page apps.
 - CLI `vendor/bin/flipbook` (`build`, `assets`, `check`) for platforms without a dedicated package.
