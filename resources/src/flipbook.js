@@ -292,7 +292,8 @@
     this.sideNext.hidden = this.nextBtn.disabled;
     this.progressBar.style.width = (v[v.length - 1] / count * 100) + '%';
     if (announce) this.status.textContent = label + ' ' + L.of + ' ' + count;
-    if (!initial || this.pageFromHash()) history.replaceState(null, '', '#' + this.hashKey + '-' + v[0]);
+    // Keeps history.state: routers such as Turbo, Livewire or Swup store theirs in the entry
+    if (!initial || this.pageFromHash()) history.replaceState(history.state, '', '#' + this.hashKey + '-' + v[0]);
     this.preload(this.pageFlip.getCurrentPageIndex());
     this.textSection.querySelectorAll('[data-page]').forEach(function (a) {
       a.classList.toggle('is-current', v.indexOf(parseInt(a.dataset.page, 10)) !== -1);
