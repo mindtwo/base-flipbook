@@ -1,0 +1,10 @@
+includes:
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
+
+parameters:
+    level: 8
+    paths:
+        - src
+        - bin/flipbook
+    phpVersion: 80200
+    treatPhpDocTypesAsCertain: false
