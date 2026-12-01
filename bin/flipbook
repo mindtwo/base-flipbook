@@ -21,6 +21,7 @@ foreach ([__DIR__.'/../vendor/autoload.php', __DIR__.'/../../../autoload.php'] a
 use Mindtwo\Flipbook\Assets;
 use Mindtwo\Flipbook\Builder;
 use Mindtwo\Flipbook\Exceptions\ConversionFailed;
+use Mindtwo\Flipbook\Manifest;
 use Mindtwo\Flipbook\Options;
 use Mindtwo\Flipbook\Poppler;
 
@@ -50,9 +51,37 @@ try {
                 fwrite(STDERR, "Usage: flipbook build <file.pdf> <output-dir> [--title=…]\n");
                 exit(2);
             }
-            $manifest = (new Builder($options))->build($pdf, $target, $flags['title'] ?? '', function (int $done, int $total): void {
+            $target = rtrim($target, '/');
+            $replace = file_exists($target) || is_link($target);
+
+            // An existing target is only replaced when it holds a flipbook: a mistyped `public` or
+            // `.` must never be swapped out.
+            if ($replace && ! is_file($target.'/'.Manifest::FILENAME) && ! Builder::isEmptyDirectory($target)) {
+                fwrite(STDERR, "Error: {$target} is not empty and holds no flipbook. Choose a new or empty directory.\n");
+                exit(1);
+            }
+
+            // Build next to the target and switch over once the build is complete, so the current
+            // edition stays online during the conversion and survives a failed one.
+            $build = $target.'.build-'.bin2hex(random_bytes(4));
+            $manifest = (new Builder($options))->build($pdf, $build, $flags['title'] ?? '', function (int $done, int $total): void {
                 fwrite(STDOUT, "\rPage {$done}/{$total}");
             });
+
+            $previous = $target.'.previous-'.bin2hex(random_bytes(4));
+            if ($replace && ! rename($target, $previous)) {
+                Builder::deleteDirectory($build);
+                fwrite(STDERR, "\nError: {$target} could not be replaced.\n");
+                exit(1);
+            }
+            if (! rename($build, $target)) {
+                $replace && rename($previous, $target);
+                Builder::deleteDirectory($build);
+                fwrite(STDERR, "\nError: the flipbook could not be moved to {$target}.\n");
+                exit(1);
+            }
+            $replace && Builder::deleteDirectory($previous);
+
             fwrite(STDOUT, "\nDone: {$manifest->pageCount()} pages in {$target}\n");
             if (! $manifest->tagged) {
                 fwrite(STDOUT, "Note: the PDF is not tagged. Export it as PDF/UA for full accessibility.\n");

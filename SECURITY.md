@@ -11,8 +11,9 @@ disclosure timeline with you.
 - PDFs are processed by the poppler-utils command line tools. Every call passes its
   arguments as an array to `proc_open`, never through a shell, so file names cannot
   inject commands. Each call has a timeout.
-- Conversion runs into its own directory; on failure the directory is removed and the
-  published flipbook stays untouched.
+- Conversion runs into a new or empty directory; a directory that is not empty is refused.
+  On failure only what the conversion wrote is removed, and the published flipbook stays
+  untouched. The CLI replaces an existing flipbook only after the new one is complete.
 - The server-side text version is HTML-escaped. The viewer builds all markup with
   `textContent` and never inserts PDF text as HTML.
 - The viewer loads no third-party resources: no CDN, no fonts, no tracking.

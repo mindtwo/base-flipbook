@@ -59,6 +59,52 @@ it('rejects pdfs above the page limit and leaves nothing behind', function () {
     expect(is_dir($this->target))->toBeFalse();
 });
 
+it('removes the target it created when the conversion fails midway', function () {
+    $stop = function (int $done): void {
+        if ($done === 2) {
+            throw new RuntimeException('stopped');
+        }
+    };
+
+    expect(fn () => (new Builder(new Options([200])))->build(__DIR__.'/../fixtures/sample.pdf', $this->target, progress: $stop))
+        ->toThrow(RuntimeException::class, 'stopped');
+
+    expect(file_exists($this->target))->toBeFalse();
+});
+
+it('empties but keeps an empty target it did not create when the conversion fails', function () {
+    mkdir($this->target);
+    $stop = fn (int $done) => throw new RuntimeException('stopped');
+
+    expect(fn () => (new Builder(new Options([200])))->build(__DIR__.'/../fixtures/sample.pdf', $this->target, progress: $stop))
+        ->toThrow(RuntimeException::class, 'stopped');
+
+    expect(Builder::isEmptyDirectory($this->target))->toBeTrue();
+});
+
+it('refuses a target that is not empty and leaves it untouched', function () {
+    mkdir($this->target);
+    file_put_contents("{$this->target}/index.html", 'live site');
+
+    expect(fn () => (new Builder(new Options([200])))->build(__DIR__.'/../fixtures/sample.pdf', $this->target))
+        ->toThrow(ConversionFailed::class, 'not empty');
+
+    expect(scandir($this->target))->toBe(['.', '..', 'index.html'])
+        ->and(file_get_contents("{$this->target}/index.html"))->toBe('live site');
+});
+
+it('removes a symbolic link without touching its target', function () {
+    mkdir($this->target);
+    file_put_contents("{$this->target}/keep.txt", 'keep');
+    $link = "{$this->target}-link";
+    symlink($this->target, $link);
+
+    Builder::deleteDirectory($link);
+
+    expect(is_link($link))->toBeFalse()
+        ->and(file_get_contents("{$this->target}/keep.txt"))->toBe('keep');
+});
+
 it('rejects files that are not pdfs', function () {
     $file = tempnam(sys_get_temp_dir(), 'mt');
     file_put_contents((string) $file, 'no pdf');

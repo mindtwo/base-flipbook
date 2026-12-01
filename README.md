@@ -50,6 +50,10 @@ vendor/bin/flipbook build magazine.pdf public/flipbooks/magazine --title="Magazi
 vendor/bin/flipbook assets public/vendor/flipbook
 ```
 
+Run `build` again with the same directory for a new edition: the CLI converts next to it and
+switches over once the new edition is complete, so the current one stays online and survives a
+failed conversion. It refuses a directory that is not empty and holds no flipbook.
+
 Then embed it in any template:
 
 ```html
@@ -94,8 +98,9 @@ echo Html::viewer($manifest, '/flipbooks/42/v1/flipbook.json', [
 ```
 
 Build into a new directory per conversion and switch over once `build()` returns, so visitors keep
-seeing the previous edition while a new one is converted. `build()` removes its directory if it
-fails and throws `ConversionFailed` with a message that is safe to show to editors.
+seeing the previous edition while a new one is converted. `build()` refuses a target directory that
+is not empty. If it fails, it removes what it wrote and throws `ConversionFailed` with a message
+that is safe to show to editors; a directory that existed before is never deleted.
 
 ### Styling
 

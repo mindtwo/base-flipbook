@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mindtwo\Flipbook;
 
+use FilesystemIterator;
 use Mindtwo\Flipbook\Exceptions\ConversionFailed;
 use Throwable;
 
@@ -31,6 +32,9 @@ final class Builder
     }
 
     /**
+     * Builds into $target, which must not exist yet or be an empty directory. On failure only what
+     * this call wrote is removed, so a target that existed before is never deleted.
+     *
      * @param  callable(int $done, int $total): void|null  $progress  called after every page
      */
     public function build(string $pdf, string $target, string $title = '', ?callable $progress = null): Manifest
@@ -39,18 +43,26 @@ final class Builder
             throw ConversionFailed::unreadable();
         }
 
+        $target = rtrim($target, '/');
+        $created = ! file_exists($target) && ! is_link($target);
+
+        if (! $created && ! self::isEmptyDirectory($target)) {
+            throw ConversionFailed::targetNotEmpty();
+        }
+
         $info = $this->poppler->info($pdf);
 
         if ($info->pages > $this->options->maxPages) {
             throw ConversionFailed::tooManyPages($info->pages, $this->options->maxPages);
         }
 
-        $pagesDir = rtrim($target, '/').'/pages';
-        if (! is_dir($pagesDir) && ! mkdir($pagesDir, 0775, true) && ! is_dir($pagesDir)) {
-            throw ConversionFailed::processFailed('builder', "directory {$pagesDir} could not be created");
-        }
+        $pagesDir = $target.'/pages';
 
         try {
+            if (! is_dir($pagesDir) && ! mkdir($pagesDir, 0775, true) && ! is_dir($pagesDir)) {
+                throw ConversionFailed::processFailed('builder', 'the target directory could not be created');
+            }
+
             $pages = [];
             for ($n = 1; $n <= $info->pages; $n++) {
                 $files = $this->poppler->renderPage($pdf, $n, $pagesDir.'/'.sprintf('page-%03d', $n));
@@ -80,30 +92,49 @@ final class Builder
                 $pages,
             );
 
-            file_put_contents(rtrim($target, '/').'/'.Manifest::FILENAME, $manifest->toJson());
+            file_put_contents($target.'/'.Manifest::FILENAME, $manifest->toJson());
 
             return $manifest;
         } catch (Throwable $e) {
-            self::deleteDirectory($target);
+            $created ? self::deleteDirectory($target) : self::clearDirectory($target);
 
             throw $e;
         }
     }
 
+    public static function isEmptyDirectory(string $dir): bool
+    {
+        return is_dir($dir) && ! (new FilesystemIterator($dir))->valid();
+    }
+
+    /**
+     * Deletes a directory with its contents. A symbolic link is removed, never followed.
+     */
     public static function deleteDirectory(string $dir): void
     {
+        if (is_link($dir)) {
+            @unlink($dir);
+
+            return;
+        }
+
         if (! is_dir($dir)) {
             return;
         }
 
+        self::clearDirectory($dir);
+        @rmdir($dir);
+    }
+
+    private static function clearDirectory(string $dir): void
+    {
         foreach (scandir($dir) ?: [] as $item) {
             if ($item === '.' || $item === '..') {
                 continue;
             }
+
             $path = $dir.'/'.$item;
             is_dir($path) && ! is_link($path) ? self::deleteDirectory($path) : @unlink($path);
         }
-
-        @rmdir($dir);
     }
 }

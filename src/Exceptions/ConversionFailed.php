@@ -21,6 +21,11 @@ final class ConversionFailed extends RuntimeException
         return new self('The file is not a readable PDF.');
     }
 
+    public static function targetNotEmpty(): self
+    {
+        return new self('The target directory is not empty. Convert into a new or empty directory.');
+    }
+
     public static function tooManyPages(int $pages, int $max): self
     {
         return new self("The PDF has {$pages} pages, the limit is {$max}.");
