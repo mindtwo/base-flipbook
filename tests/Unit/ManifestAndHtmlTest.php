@@ -33,6 +33,9 @@ it('renders the viewer with an escaped server-side text version', function () {
         ->toContain('data-flipbook-src="/flipbooks/a/flipbook.json"')
         ->toContain('data-pdf="/assets/magazin.pdf"')
         ->toContain('data-pdf-size="2,6 MB"')
+        ->toContain('<p class="mt-flipbook__title">Magazin</p>')
+        ->toContain('<a class="mt-flipbook__download" href="/assets/magazin.pdf" download>')
+        ->toContain('<span class="mt-flipbook__download-label">PDF herunterladen</span><span class="mt-flipbook__download-size">2,6 MB</span></a>')
         ->toContain('<h2>Seite 1</h2><p>Titel</p><p>Zweiter &lt;Absatz&gt;</p>')
         ->toContain('<p>Diese Seite enthält keinen Text.</p>')
         ->not->toContain('<Absatz>');
@@ -42,6 +45,8 @@ it('omits the download when no pdf url is given and speaks english on request', 
     $html = Html::viewer(manifest(), '/f.json', ['lang' => 'en', 'pdf_size' => '1 MB']);
 
     expect($html)->not->toContain('data-pdf')
+        ->not->toContain('mt-flipbook__download')
+        ->toContain('<div class="mt-flipbook__header"><p class="mt-flipbook__title">Magazin</p></div>')
         ->toContain('<h2>Page 1</h2>');
 });
 

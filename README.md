@@ -20,7 +20,8 @@ Platform packages:
 - Double pages on desktop, single pages on phones, swipe on touch devices
 - Floating toolbar with page input, side arrows, tooltips, reading progress, full screen
 - Keyboard control, visible focus, live announcements for screen readers, `prefers-reduced-motion`
-- Text version rendered on the server (screen readers, search engines, no JavaScript)
+- Text version and download link rendered on the server (screen readers, search engines, no
+  JavaScript, a viewer that fails to load)
 - Optional PDF download with file size
 - Neutral design, adapted through CSS custom properties; light and dark variant
 - German and English labels, following the closest `lang` attribute
@@ -67,8 +68,9 @@ Then embed it in any template:
      data-pdf-size="2.6 MB"></div>
 ```
 
-Without a server-rendered text version the viewer builds it from the manifest. For search engines
-and visitors without JavaScript, render it with PHP instead (next section).
+Without server-rendered markup the viewer builds the header with the download link and the text
+version from the data attributes and the manifest. For search engines and visitors without
+JavaScript, render them with PHP instead (next section).
 
 ### PHP
 

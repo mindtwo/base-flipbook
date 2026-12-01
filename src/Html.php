@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Mindtwo\Flipbook;
 
 /**
- * Renders the viewer markup for any PHP platform. The text version is rendered on the server,
- * so screen readers, search engines and visitors without JavaScript get the content.
+ * Renders the viewer markup for any PHP platform. The header with the download link and the text
+ * version are rendered on the server, so screen readers, search engines and visitors without
+ * JavaScript get the content, also when the viewer fails to load.
  */
 final class Html
 {
+    private const DOWNLOAD_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>';
+
     /**
      * @param  array{
      *     id?: string,
@@ -35,8 +38,16 @@ final class Html
             'data-hash-key' => $options['hash_key'] ?? null,
         ];
 
-        $html = '<div'.self::attributes($attributes).'>';
-        $html .= '<section class="mt-flipbook__text" data-flipbook-text hidden aria-label="'.self::e($lang['text'].': '.$title).'">';
+        $html = '<div'.self::attributes($attributes).'><div class="mt-flipbook__header">';
+        $html .= $title !== '' ? '<p class="mt-flipbook__title">'.self::e($title).'</p>' : '';
+
+        if (! empty($options['pdf_url'])) {
+            $html .= '<a class="mt-flipbook__download" href="'.self::e($options['pdf_url']).'" download>'.self::DOWNLOAD_ICON
+                .'<span class="mt-flipbook__download-label">'.self::e($lang['download']).'</span>'
+                .'<span class="mt-flipbook__download-size">'.self::e((string) ($options['pdf_size'] ?? '')).'</span></a>';
+        }
+
+        $html .= '</div><section class="mt-flipbook__text" data-flipbook-text hidden aria-label="'.self::e($lang['text'].': '.$title).'">';
 
         foreach ($manifest->pages as $page) {
             $html .= '<article data-page="'.$page['number'].'"><h2>'.self::e($lang['page'].' '.$page['number']).'</h2>';

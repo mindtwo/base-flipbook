@@ -6,8 +6,11 @@
  * Markup (rendered by the platform package, see Mindtwo\Flipbook\Html):
  *   <div class="mt-flipbook" data-flipbook-src="/path/flipbook.json"
  *        data-pdf="/path/file.pdf" data-pdf-size="2.6 MB" data-title="Title">
+ *     <div class="mt-flipbook__header">…title and download link…</div>
  *     <section class="mt-flipbook__text" data-flipbook-text hidden>…text version…</section>
  *   </div>
+ * Without the header and the text version, the viewer builds them from the data attributes
+ * and the manifest.
  *
  * Labels follow the closest lang attribute (de or en). Paths in flipbook.json are
  * relative to the JSON file.
@@ -115,30 +118,36 @@
         self.build();
       })
       .catch(function (err) {
+        var header = self.header(self.root.dataset.title || '');
         self.root.classList.remove('is-loading');
         self.root.classList.add('has-error');
-        self.root.insertBefore(el('p', { 'class': 'mt-flipbook__error', role: 'alert' }, self.labels.error), self.root.firstChild);
+        self.root.insertBefore(el('p', { 'class': 'mt-flipbook__error', role: 'alert' }, self.labels.error), header.nextSibling);
         if (window.console) console.error('[flipbook]', err);
       });
+  };
+
+  // Header with title and download link: rendered by Mindtwo\Flipbook\Html, built here otherwise
+  Flipbook.prototype.header = function (title) {
+    var root = this.root;
+    var header = root.querySelector(':scope > .mt-flipbook__header');
+    if (!header) {
+      header = el('div', { 'class': 'mt-flipbook__header' });
+      if (title) header.appendChild(el('p', { 'class': 'mt-flipbook__title' })).textContent = title;
+      if (root.dataset.pdf) {
+        var a = el('a', { 'class': 'mt-flipbook__download', href: root.dataset.pdf, download: '' },
+          icon('download') + '<span class="mt-flipbook__download-label"></span><span class="mt-flipbook__download-size"></span>');
+        a.children[1].textContent = this.labels.downloadLong;
+        a.children[2].textContent = root.dataset.pdfSize || '';
+        header.appendChild(a);
+      }
+    }
+    return root.insertBefore(header, root.firstChild);
   };
 
   Flipbook.prototype.build = function () {
     var self = this, L = this.labels, data = this.data, root = this.root;
     var count = this.count = data.pages.length;
-    var title = root.dataset.title || data.title || '';
-    var pdf = root.dataset.pdf;
-
-    // Header: title and download link
-    var header = el('div', { 'class': 'mt-flipbook__header' });
-    if (title) header.appendChild(el('p', { 'class': 'mt-flipbook__title' })).textContent = title;
-    if (pdf) {
-      var size = root.dataset.pdfSize || '';
-      var a = el('a', { 'class': 'mt-flipbook__download', href: pdf, download: '' },
-        icon('download') + '<span class="mt-flipbook__download-label"></span><span class="mt-flipbook__download-size"></span>');
-      a.children[1].textContent = L.downloadLong;
-      if (size) a.children[2].textContent = size;
-      header.appendChild(a);
-    }
+    var header = this.header(root.dataset.title || data.title || '');
 
     // Stage with the book and side arrows (mouse/touch; keyboard users use the toolbar)
     var stage = el('div', { 'class': 'mt-flipbook__stage', tabindex: '0', role: 'region', 'aria-label': L.stage });
@@ -189,8 +198,8 @@
     this.status = el('p', { 'class': 'mt-flipbook__sr', 'aria-live': 'polite' });
 
     var frag = document.createDocumentFragment();
-    [header, stage, bar, progress, this.status].forEach(function (n) { frag.appendChild(n); });
-    root.insertBefore(frag, root.firstChild);
+    [stage, bar, progress, this.status].forEach(function (n) { frag.appendChild(n); });
+    root.insertBefore(frag, header.nextSibling);
     root.appendChild(this.textSection);
 
     // StPageFlip
