@@ -62,9 +62,16 @@ final class Poppler
         foreach ($widths as $width) {
             $image = $width === $largest ? $source : $this->resize($source, $width);
             $file = "{$basePath}-{$width}.{$format}";
-            $format === 'webp'
-                ? imagewebp($image, $file, $this->options->quality)
-                : imagejpeg($image, $file, $this->options->quality);
+            $written = $format === 'webp'
+                ? @imagewebp($image, $file, $this->options->quality)
+                : @imagejpeg($image, $file, $this->options->quality);
+
+            // imagewebp() returns true above the WebP limit of 16383 px without writing anything.
+            clearstatcache(true, $file);
+            if (! $written || (int) @filesize($file) === 0) {
+                throw ConversionFailed::processFailed('gd', "page {$page} could not be saved as {$format}");
+            }
+
             $files[$width] = $file;
         }
 

@@ -92,7 +92,9 @@ final class Builder
                 $pages,
             );
 
-            file_put_contents($target.'/'.Manifest::FILENAME, $manifest->toJson());
+            if (@file_put_contents($target.'/'.Manifest::FILENAME, $manifest->toJson()) === false) {
+                throw ConversionFailed::processFailed('builder', Manifest::FILENAME.' could not be written');
+            }
 
             return $manifest;
         } catch (Throwable $e) {

@@ -21,6 +21,20 @@ afterEach(function () {
     Builder::deleteDirectory($this->target ?? '');
 });
 
+/**
+ * Failed writes raise a PHP warning before the code under test turns them into an exception.
+ */
+function withoutWarnings(callable $callback): mixed
+{
+    set_error_handler(static fn (): bool => true);
+
+    try {
+        return $callback();
+    } finally {
+        restore_error_handler();
+    }
+}
+
 it('converts a pdf into page images, text and a manifest', function () {
     $progress = [];
     $manifest = (new Builder(new Options([200, 400])))->build(
@@ -80,6 +94,27 @@ it('empties but keeps an empty target it did not create when the conversion fail
         ->toThrow(RuntimeException::class, 'stopped');
 
     expect(Builder::isEmptyDirectory($this->target))->toBeTrue();
+});
+
+it('fails when a page image cannot be written', function () {
+    $format = (new Options)->imageFormat();
+    mkdir("{$this->target}/page-001-200.{$format}", 0775, true);
+
+    expect(fn () => withoutWarnings(fn () => (new Poppler(new Options([200])))->renderPage(__DIR__.'/../fixtures/sample.pdf', 1, "{$this->target}/page-001")))
+        ->toThrow(ConversionFailed::class, 'page 1 could not be saved');
+});
+
+it('fails and cleans up when the manifest cannot be written', function () {
+    $block = function (int $done, int $total): void {
+        if ($done === $total) {
+            mkdir($this->target.'/'.Manifest::FILENAME);
+        }
+    };
+
+    expect(fn () => withoutWarnings(fn () => (new Builder(new Options([200])))->build(__DIR__.'/../fixtures/sample.pdf', $this->target, progress: $block)))
+        ->toThrow(ConversionFailed::class, 'flipbook.json could not be written');
+
+    expect(file_exists($this->target))->toBeFalse();
 });
 
 it('refuses a target that is not empty and leaves it untouched', function () {
