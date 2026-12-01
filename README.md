@@ -41,10 +41,12 @@ vendor/bin/flipbook check   # poppler-utils found, image format: webp
 
 ### Command line (any platform)
 
-Until the package is published on Packagist, add the repository to the project's `composer.json`
-first: `"repositories": [{ "type": "vcs", "url": "https://github.com/mindtwo/base-flipbook" }]`.
+The package is private and installed through mindtwo's Private Packagist. Add the repository
+once (per project or with `--global`) and keep the credentials for `repo.packagist.com` in the
+Composer auth (`~/.composer/auth.json`, or `COMPOSER_AUTH` on servers and in CI):
 
 ```bash
+composer config repositories.mindtwo composer https://repo.packagist.com/mindtwo/
 composer require mindtwo/base-flipbook
 
 vendor/bin/flipbook build magazine.pdf public/flipbooks/magazine --title="Magazine 02/26"
