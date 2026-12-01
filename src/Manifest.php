@@ -7,7 +7,8 @@ namespace Mindtwo\Flipbook;
 use JsonException;
 
 /**
- * The flipbook.json read by the viewer. Image paths are relative to the manifest.
+ * The flipbook.json read by the viewer. Image paths are relative to the manifest; width and height
+ * give the proportions of the pages (the first page image in pixels).
  *
  * @phpstan-type Page array{number: int, src: string, srcset: string, text: string}
  */

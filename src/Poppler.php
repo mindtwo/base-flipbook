@@ -60,7 +60,8 @@ final class Poppler
         $files = [];
 
         foreach ($widths as $width) {
-            $image = $width === $largest ? $source : $this->resize($source, $width);
+            // pdftoppm may scale rotated pages by their unrotated width, so the largest one is resized too.
+            $image = imagesx($source) === $width ? $source : $this->resize($source, $width);
             $file = "{$basePath}-{$width}.{$format}";
             $written = $format === 'webp'
                 ? @imagewebp($image, $file, $this->options->quality)

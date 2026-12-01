@@ -64,9 +64,15 @@ final class Builder
             }
 
             $pages = [];
+            $size = [$info->width, $info->height];
             for ($n = 1; $n <= $info->pages; $n++) {
                 $files = $this->poppler->renderPage($pdf, $n, $pagesDir.'/'.sprintf('page-%03d', $n));
                 $relative = array_map(fn (string $file): string => 'pages/'.basename($file), $files);
+
+                if ($n === 1) {
+                    // The rendered page has the real proportions: pdfinfo's page size ignores /Rotate.
+                    $size = @getimagesize($files[max($this->options->widths)]) ?: $size;
+                }
 
                 $pages[] = [
                     'number' => $n,
@@ -86,8 +92,8 @@ final class Builder
 
             $manifest = new Manifest(
                 $title !== '' ? $title : ($info->title !== '' ? $info->title : pathinfo($pdf, PATHINFO_FILENAME)),
-                (int) round($info->width),
-                (int) round($info->height),
+                (int) round($size[0]),
+                (int) round($size[1]),
                 $info->tagged,
                 $pages,
             );

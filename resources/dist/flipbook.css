@@ -81,7 +81,7 @@
 .mt-flipbook__stage:focus-visible { box-shadow: inset 0 0 0 3px var(--mt-flipbook-accent); }
 .mt-flipbook__book-wrap { width: min(100%, calc(var(--mt-flipbook-max-height) * var(--mt-flipbook-ratio, 1.6))); }
 .mt-flipbook__page { background: #fff; overflow: hidden; }
-.mt-flipbook__page img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.mt-flipbook__page img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 .mt-flipbook .stf__block { filter: drop-shadow(var(--mt-flipbook-page-shadow)); }
 
 /* Side arrows */

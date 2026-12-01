@@ -49,7 +49,8 @@ it('converts a pdf into page images, text and a manifest', function () {
 
     expect($manifest->pageCount())->toBe(3)
         ->and($manifest->title)->toBe('Testmagazin')
-        ->and($manifest->width)->toBe(420)
+        ->and($manifest->width)->toBe(400)
+        ->and($manifest->height)->toBe(567)
         ->and($manifest->tagged)->toBeFalse()
         ->and($progress)->toBe(['1/3', '2/3', '3/3'])
         ->and($manifest->pages[0]['src'])->toBe("pages/page-001-200.{$format}")
@@ -58,6 +59,16 @@ it('converts a pdf into page images, text and a manifest', function () {
         ->and(is_file("{$this->target}/pages/page-003-400.{$format}"))->toBeTrue()
         ->and(getimagesize("{$this->target}/pages/page-001-200.{$format}")[0] ?? null)->toBe(200)
         ->and(Manifest::fromJson((string) file_get_contents("{$this->target}/flipbook.json"))?->pageCount())->toBe(3);
+});
+
+it('takes the page proportions from the rendered page, including its rotation', function () {
+    $manifest = (new Builder(new Options([200, 400])))->build(__DIR__.'/../fixtures/rotated.pdf', $this->target);
+    $format = (new Options)->imageFormat();
+
+    expect($manifest->width)->toBe(400)
+        ->and($manifest->height)->toEqualWithDelta(282, 1) // landscape: the page is rotated by 90°
+        ->and(getimagesize("{$this->target}/pages/page-001-400.{$format}")[0] ?? null)->toBe(400)
+        ->and(getimagesize("{$this->target}/pages/page-001-200.{$format}")[0] ?? null)->toBe(200);
 });
 
 it('prefers an explicit title', function () {
