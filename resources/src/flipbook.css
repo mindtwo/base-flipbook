@@ -186,9 +186,14 @@
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
-/* Without JavaScript or before loading: keep the text version visible */
-.mt-flipbook:not(.is-ready) .mt-flipbook__text[hidden] { display: block; }
-.mt-flipbook.is-loading { min-height: 320px; }
+/* While loading, the text version stays hidden and the viewer keeps its space, so nothing flashes
+   or jumps. Without JavaScript or when the viewer fails to load, the text version is shown. */
+.mt-flipbook[data-flipbook-src]:not(.is-ready):not(.has-error) { min-height: 320px; }
+.mt-flipbook.has-error .mt-flipbook__text[hidden] { display: block; }
+@media (scripting: none) {
+  .mt-flipbook .mt-flipbook__text[hidden] { display: block; }
+  .mt-flipbook[data-flipbook-src]:not(.is-ready):not(.has-error) { min-height: 0; }
+}
 
 /* Touch devices swipe instead of using the side arrows */
 @media (hover: none) {
