@@ -28,6 +28,14 @@ it('falls back to A4 and untagged when details are missing', function () {
         ->and($info?->tagged)->toBeFalse();
 });
 
+it('reads an empty title as empty instead of taking the next line', function () {
+    $info = PdfInfo::fromPdfinfoOutput("Title:          \nCreator:         Adobe InDesign 19.0\nTagged:\nPages:           4\n");
+
+    expect($info?->title)->toBe('')
+        ->and($info?->tagged)->toBeFalse()
+        ->and($info?->pages)->toBe(4);
+});
+
 it('returns null without a page count', function () {
     expect(PdfInfo::fromPdfinfoOutput('Syntax Error: Couldn\'t read xref table'))->toBeNull();
 });

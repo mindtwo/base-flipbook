@@ -22,19 +22,20 @@ final class PdfInfo
      */
     public static function fromPdfinfoOutput(string $output): ?self
     {
-        if (! preg_match('/^Pages:\s+(\d+)/m', $output, $pages) || (int) $pages[1] < 1) {
+        // [ \t] instead of \s: an empty value must not continue on the next line.
+        if (! preg_match('/^Pages:[ \t]*(\d+)/m', $output, $pages) || (int) $pages[1] < 1) {
             return null;
         }
 
         $width = 595.0;
         $height = 842.0;
-        if (preg_match('/^Page size:\s+([\d.]+) x ([\d.]+)/m', $output, $size)) {
+        if (preg_match('/^Page size:[ \t]*([\d.]+) x ([\d.]+)/m', $output, $size)) {
             $width = (float) $size[1];
             $height = (float) $size[2];
         }
 
-        $title = preg_match('/^Title:\s+(.+)$/m', $output, $match) ? trim($match[1]) : '';
-        $tagged = preg_match('/^Tagged:\s+(\w+)/m', $output, $match) === 1 && strtolower($match[1]) === 'yes';
+        $title = preg_match('/^Title:[ \t]*(.*)$/m', $output, $match) ? trim($match[1]) : '';
+        $tagged = preg_match('/^Tagged:[ \t]*(\w+)/m', $output, $match) === 1 && strtolower($match[1]) === 'yes';
 
         return new self((int) $pages[1], $width, $height, $title, $tagged);
     }
