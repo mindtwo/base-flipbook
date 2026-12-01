@@ -124,7 +124,7 @@
 }
 .mt-flipbook__btn:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .mt-flipbook__btn[aria-pressed="true"] { background: var(--mt-flipbook-controls-text); color: var(--mt-flipbook-controls-bg); }
-.mt-flipbook__btn:disabled { opacity: .35; cursor: default; background: transparent; }
+.mt-flipbook__btn[aria-disabled="true"] { opacity: .35; cursor: default; background: transparent; }
 .mt-flipbook__btn svg { width: 20px; height: 20px; }
 .mt-flipbook__divider { width: 1px; height: 22px; margin: 0 6px; background: currentColor; opacity: .2; }
 
@@ -153,7 +153,7 @@
 }
 .mt-flipbook [data-tip]:hover::after,
 .mt-flipbook [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
-.mt-flipbook [data-tip]:disabled::after { display: none; }
+.mt-flipbook [data-tip][aria-disabled="true"]::after { display: none; }
 
 /* Progress */
 .mt-flipbook__progress { height: 3px; margin-top: 22px; background: var(--mt-flipbook-line); }

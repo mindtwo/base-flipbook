@@ -82,6 +82,10 @@
     return new URL(path, new URL(base, location.href)).href;
   }
 
+  function isDisabled(button) {
+    return button.getAttribute('aria-disabled') === 'true';
+  }
+
   var instanceCount = 0;
 
   function Flipbook(root, options) {
@@ -212,8 +216,9 @@
     this.pageFlip.on('flip', function () { self.update(true); });
     this.pageFlip.on('changeOrientation', function () { self.update(false); });
 
-    this.prevBtn.addEventListener('click', function () { self.pageFlip.flipPrev(); });
-    this.nextBtn.addEventListener('click', function () { self.pageFlip.flipNext(); });
+    // aria-disabled instead of disabled keeps the focus on the button at the first and last page
+    this.prevBtn.addEventListener('click', function () { if (!isDisabled(self.prevBtn)) self.pageFlip.flipPrev(); });
+    this.nextBtn.addEventListener('click', function () { if (!isDisabled(self.nextBtn)) self.pageFlip.flipNext(); });
     this.sidePrev.addEventListener('click', function () { self.pageFlip.flipPrev(); });
     this.sideNext.addEventListener('click', function () { self.pageFlip.flipNext(); });
     this.gotoInput.addEventListener('focus', function () { self.gotoInput.select(); });
@@ -287,11 +292,12 @@
   Flipbook.prototype.update = function (announce, initial) {
     var L = this.labels, v = this.visiblePages(), count = this.count;
     var label = v.length > 1 ? L.pages + ' ' + v[0] + ' ' + L.and + ' ' + v[1] : L.page + ' ' + v[0];
+    var first = v[0] <= 1, last = v[v.length - 1] >= count;
     this.gotoInput.value = v[0];
-    this.prevBtn.disabled = v[0] <= 1;
-    this.nextBtn.disabled = v[v.length - 1] >= count;
-    this.sidePrev.hidden = this.prevBtn.disabled;
-    this.sideNext.hidden = this.nextBtn.disabled;
+    this.prevBtn.setAttribute('aria-disabled', String(first));
+    this.nextBtn.setAttribute('aria-disabled', String(last));
+    this.sidePrev.hidden = first;
+    this.sideNext.hidden = last;
     this.progressBar.style.width = (v[v.length - 1] / count * 100) + '%';
     if (announce) this.status.textContent = label + ' ' + L.of + ' ' + count;
     // Keeps history.state: routers such as Turbo, Livewire or Swup store theirs in the entry
