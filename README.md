@@ -113,10 +113,13 @@ that is safe to show to editors; a directory that existed before is never delete
 
 ### Content loaded later
 
-The viewer starts flipbooks on `DOMContentLoaded`. For content swapped in later (Turbo, Livewire
-`wire:navigate`, Swup, Barba), call `MtFlipbook.destroy(container)` before the old content is
-removed and `MtFlipbook.init(container)` after the new content is in place. Without an argument,
-both act on the whole document.
+The viewer starts flipbooks on `DOMContentLoaded` and then watches the page: flipbooks added or
+re-rendered later (a Vue 2 app mounting on the page markup, Alpine, Livewire morphing, content loaded
+with AJAX) start on their own, and viewers whose markup left the page are destroyed. For content
+swapped in by a router (Turbo, Livewire `wire:navigate`, Swup, Barba), you can still call
+`MtFlipbook.destroy(container)` before the old content is removed and `MtFlipbook.init(container)`
+after the new content is in place, e.g. to pass options. Without an argument, both act on the whole
+document.
 
 ### Styling
 

@@ -5,6 +5,12 @@ All notable changes to `mindtwo/base-flipbook` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- Viewer: flipbooks whose markup is replaced after the viewer started (Vue 2 mounting on an in-DOM template, Alpine, Livewire morphing) no longer stay in the loading state or show a copy without function. The viewer watches for new flipbook nodes, starts them and destroys viewers whose node left the page. `MtFlipbook.init()` no longer skips nodes that only carry `data-flipbook-ready`, and removes what an earlier viewer built in them.
+
 ## 1.0.0 - 2026-12-01
 
 ### Added

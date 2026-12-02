@@ -355,10 +355,38 @@
     h.focus({ preventScroll: true });
   };
 
+  var SELECTOR = '.mt-flipbook[data-flipbook-src]';
+  var lastOptions;
+
+  function isBound(node) {
+    return instances.some(function (flipbook) { return flipbook.root === node && !flipbook.destroyed; });
+  }
+
+  // Removes what an earlier viewer built in node. Frameworks that render the page from its HTML
+  // (Vue 2 mounting on an in-DOM template, for example) copy the node in that state, but without
+  // the viewer behind it.
+  function reset(node) {
+    node.querySelectorAll(':scope > .mt-flipbook__stage, :scope > .mt-flipbook__controls, :scope > .mt-flipbook__progress, :scope > .mt-flipbook__sr, :scope > .mt-flipbook__error')
+      .forEach(function (child) { child.remove(); });
+    node.classList.remove('is-loading', 'is-ready', 'has-error');
+  }
+
+  // Destroys the viewers whose node is no longer on the page
+  function prune() {
+    instances = instances.filter(function (flipbook) {
+      if (flipbook.root.isConnected) return true;
+      flipbook.destroy();
+      return false;
+    });
+  }
+
   function init(scope, options) {
-    (scope || document).querySelectorAll('.mt-flipbook[data-flipbook-src]:not([data-flipbook-ready])').forEach(function (node) {
+    if (options) lastOptions = options;
+    (scope || document).querySelectorAll(SELECTOR).forEach(function (node) {
+      if (isBound(node)) return;
+      reset(node);
       node.setAttribute('data-flipbook-ready', '');
-      var flipbook = new Flipbook(node, options);
+      var flipbook = new Flipbook(node, options || lastOptions);
       instances.push(flipbook);
       flipbook.load();
     });
@@ -374,8 +402,43 @@
     });
   }
 
+  // Starts flipbooks that appear after the first run: markup replaced by a framework after this
+  // script ran (Vue, Alpine, Livewire morphing) or loaded later. Batched into one run per task.
+  var scheduled = false;
+
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(function () {
+      scheduled = false;
+      prune();
+      init();
+    }, 0);
+  }
+
+  function containsFlipbook(node) {
+    return node.nodeType === 1 && (node.matches(SELECTOR) || node.querySelector(SELECTOR) !== null);
+  }
+
+  function watch() {
+    if (!window.MutationObserver) return;
+    new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var added = records[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          if (containsFlipbook(added[j])) { schedule(); return; }
+        }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
   window.MtFlipbook = { init: init, destroy: destroy, Flipbook: Flipbook };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); });
-  else init();
+  function start() {
+    init();
+    watch();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
