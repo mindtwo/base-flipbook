@@ -21,6 +21,10 @@
 (function () {
   'use strict';
 
+  // Loaded twice (e.g. by a platform package and a theme): the first copy runs the page alone,
+  // otherwise both would build a viewer into every flipbook
+  if (window.MtFlipbook) return;
+
   var ICONS = {
     prev: '<path d="M14.5 6l-6 6 6 6"/>',
     next: '<path d="M9.5 6l6 6-6 6"/>',
@@ -423,6 +427,7 @@
         release(node);
       }
       reset(node);
+      // Marker for styles and integrations only; whether a node runs is decided by isBound()
       node.setAttribute('data-flipbook-ready', '');
       var flipbook = new Flipbook(node, options || optionsById.get(ensureId(node)));
       if (options) optionsById.set(flipbook.id, options);
