@@ -129,6 +129,7 @@
         self.build();
       })
       .catch(function (err) {
+        if (self.destroyed) return;
         var header = self.header(self.root.dataset.title || '');
         self.root.classList.remove('is-loading');
         self.root.classList.add('has-error');
@@ -240,7 +241,8 @@
     this.sideNext.addEventListener('click', function () { self.pageFlip.flipNext(); });
     this.gotoInput.addEventListener('focus', function () { self.gotoInput.select(); });
     this.gotoInput.addEventListener('change', function () { self.goTo(parseInt(self.gotoInput.value, 10) || 1); });
-    root.addEventListener('keydown', function (e) {
+    // Through listen(): the root can outlive this viewer and get a new one
+    this.listen(root, 'keydown', function (e) {
       if (e.target.closest('input, textarea, select, [data-flipbook-text]')) return;
       if (e.key === 'ArrowRight') { self.pageFlip.flipNext(); e.preventDefault(); }
       if (e.key === 'ArrowLeft') { self.pageFlip.flipPrev(); e.preventDefault(); }
