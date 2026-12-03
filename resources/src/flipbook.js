@@ -159,7 +159,7 @@
     var header = this.header(root.dataset.title || data.title || '');
 
     // Stage with the book and side arrows (mouse/touch; keyboard users use the toolbar)
-    var stage = el('div', { 'class': 'mt-flipbook__stage', tabindex: '0', role: 'region', 'aria-label': L.stage });
+    var stage = this.stage = el('div', { 'class': 'mt-flipbook__stage', tabindex: '0', role: 'region', 'aria-label': L.stage });
     var wrap = el('div', { 'class': 'mt-flipbook__book-wrap' });
     var book = el('div', { 'class': 'mt-flipbook__book', 'aria-hidden': 'true' });
     wrap.appendChild(book); stage.appendChild(wrap);
@@ -375,10 +375,16 @@
     if (text) text.hidden = true;
   }
 
-  // Destroys the viewers whose node is no longer on the page
+  // A viewer is live while its node is on the page and still holds what the viewer built. Morphing
+  // (Livewire, Alpine morph) keeps the node but removes the built parts.
+  function isLive(flipbook) {
+    return flipbook.root.isConnected && (!flipbook.stage || flipbook.root.contains(flipbook.stage));
+  }
+
+  // Destroys the viewers that are no longer live, so init() can start their nodes again
   function prune() {
     instances = instances.filter(function (flipbook) {
-      if (flipbook.root.isConnected) return true;
+      if (isLive(flipbook)) return true;
       flipbook.destroy();
       return false;
     });
@@ -425,12 +431,12 @@
     return node.nodeType === 1 && (node.matches(SELECTOR) || node.querySelector(SELECTOR) !== null);
   }
 
-  function hasDetached() {
-    return instances.some(function (flipbook) { return !flipbook.root.isConnected; });
+  function hasStale() {
+    return instances.some(function (flipbook) { return !isLive(flipbook); });
   }
 
-  // Reacts to flipbooks that appear (start them) and to viewers whose node left the page
-  // (destroy them), also when nothing new is added in their place.
+  // Reacts to flipbooks that appear (start them), to viewers whose node left the page (destroy
+  // them) and to nodes a morph emptied (start them again), also when nothing new is added.
   function watch() {
     if (!window.MutationObserver) return;
     new MutationObserver(function (records) {
@@ -439,7 +445,7 @@
         for (var j = 0; j < added.length; j++) {
           if (containsFlipbook(added[j])) { schedule(); return; }
         }
-        if (records[i].removedNodes.length && hasDetached()) { schedule(); return; }
+        if (records[i].removedNodes.length && hasStale()) { schedule(); return; }
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
   }

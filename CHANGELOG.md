@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Viewer: flipbooks whose markup is replaced after the viewer started (Vue 2 mounting on an in-DOM template, Alpine, Livewire morphing) no longer stay in the loading state or show a copy without function. The viewer watches for new flipbook nodes, starts them and destroys viewers whose node left the page. `MtFlipbook.init()` no longer skips nodes that only carry `data-flipbook-ready`, and removes what an earlier viewer built in them. Options passed to `MtFlipbook.init()` stay with their flipbook when its markup is replaced and do not carry over to other flipbooks.
+- Viewer: flipbooks whose markup is replaced after the viewer started (Vue 2 mounting on an in-DOM template, Alpine, Livewire morphing) no longer stay in the loading state or show a copy without function. The viewer watches for new flipbook nodes, starts them and destroys viewers whose node left the page. A node that a morph emptied in place is started again. `MtFlipbook.init()` no longer skips nodes that only carry `data-flipbook-ready`, and removes what an earlier viewer built in them. Options passed to `MtFlipbook.init()` stay with their flipbook when its markup is replaced and do not carry over to other flipbooks.
 
 ## 1.0.0 - 2026-12-01
 
