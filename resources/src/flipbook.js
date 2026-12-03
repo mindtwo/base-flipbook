@@ -90,18 +90,28 @@
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
+  var SELECTOR = '.mt-flipbook[data-flipbook-src]';
   var instanceCount = 0;
   var instances = [];
+
+  // Gives root an id unless it has one. The id follows the document order, so a node that a
+  // framework re-renders without the id gets the same one again: its options and deep links stay.
+  function ensureId(root) {
+    if (root.id) return root.id;
+    var id = 'mt-flipbook-' + (Array.prototype.indexOf.call(document.querySelectorAll(SELECTOR), root) + 1);
+    var taken = document.getElementById(id);
+    root.id = taken && taken !== root ? id + '-' + (++instanceCount) : id;
+    return root.id;
+  }
 
   function Flipbook(root, options) {
     this.root = root;
     this.options = options || {};
     this.labels = Object.assign({}, labelsFor(root), this.options.labels || {});
-    this.id = root.id || ('mt-flipbook-' + (++instanceCount));
-    root.id = this.id;
+    this.id = ensureId(root);
     // First flipbook on a page gets short deep links (#seite-12), others use their id. The document
     // order decides, not a counter, so this also holds after navigating in a single-page app.
-    var first = document.querySelector('.mt-flipbook[data-flipbook-src]') === root;
+    var first = document.querySelector(SELECTOR) === root;
     this.hashKey = root.dataset.hashKey || (first ? 'seite' : this.id + '-seite');
     this.reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cleanup = [];
@@ -358,9 +368,8 @@
     h.focus({ preventScroll: true });
   };
 
-  var SELECTOR = '.mt-flipbook[data-flipbook-src]';
-  // Options of explicit init() calls, by flipbook id. A copy of the node made by a framework keeps
-  // the id, so it is restarted with the same options; other flipbooks do not get them.
+  // Options of explicit init() calls, by flipbook id. A node that a framework copied or re-rendered
+  // keeps or regains the id (ensureId), so it restarts with the same options; others do not get them.
   var optionsById = new Map();
 
   function isBound(node) {
@@ -399,7 +408,7 @@
       if (isBound(node)) return;
       reset(node);
       node.setAttribute('data-flipbook-ready', '');
-      var flipbook = new Flipbook(node, options || optionsById.get(node.id));
+      var flipbook = new Flipbook(node, options || optionsById.get(ensureId(node)));
       if (options) optionsById.set(flipbook.id, options);
       instances.push(flipbook);
       flipbook.load();
