@@ -10,16 +10,17 @@ use Mindtwo\Flipbook\Options;
 use Mindtwo\Flipbook\Poppler;
 
 beforeEach(function () {
+    // Set before the skip: afterEach also runs for skipped tests
+    $this->target = sys_get_temp_dir().'/mt-flipbook-test-'.bin2hex(random_bytes(4));
+
     if (! (new Poppler)->available()) {
         $this->markTestSkipped('poppler-utils are not installed.');
     }
-
-    $this->target = sys_get_temp_dir().'/mt-flipbook-test-'.bin2hex(random_bytes(4));
 });
 
 afterEach(function () {
-    Builder::deleteDirectory($this->target ?? '');
-    is_file(($this->target ?? '').'-tool') && unlink($this->target.'-tool');
+    Builder::deleteDirectory($this->target);
+    is_file($this->target.'-tool') && unlink($this->target.'-tool');
 });
 
 /**
