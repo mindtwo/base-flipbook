@@ -119,9 +119,11 @@ re-rendered later (a Vue 2 app mounting on the page markup, Alpine, Livewire mor
 with AJAX) start on their own, and viewers whose markup left the page are destroyed. For content
 swapped in by a router (Turbo, Livewire `wire:navigate`, Swup, Barba), you can still call
 `MtFlipbook.destroy(container)` before the old content is removed and `MtFlipbook.init(container)`
-after the new content is in place, e.g. to pass options. Options stay with their flipbook, also when
-a framework re-renders its markup: a flipbook without an `id` gets one from its position on the
-page, so it gets the same one again. Without an argument, both act on the whole document.
+after the new content is in place, e.g. to pass options. `init()` with options also rebuilds a
+flipbook that already runs, so it does not matter whether the viewer started it first. Options stay
+with their flipbook, also when a framework re-renders its markup: a flipbook without an `id` gets
+one from its position on the page, so it gets the same one again. Without an argument, both act on
+the whole document.
 
 ### Styling
 

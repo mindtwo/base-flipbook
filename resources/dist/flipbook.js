@@ -406,9 +406,22 @@
     });
   }
 
+  // Destroys the viewer of node, if any
+  function release(node) {
+    instances = instances.filter(function (flipbook) {
+      if (flipbook.root !== node) return true;
+      flipbook.destroy();
+      return false;
+    });
+  }
+
   function init(scope, options) {
     (scope || document).querySelectorAll(SELECTOR).forEach(function (node) {
-      if (isBound(node)) return;
+      // Explicit options rebuild a running viewer: the observer may have started it first
+      if (isBound(node)) {
+        if (!options) return;
+        release(node);
+      }
       reset(node);
       node.setAttribute('data-flipbook-ready', '');
       var flipbook = new Flipbook(node, options || optionsById.get(ensureId(node)));
