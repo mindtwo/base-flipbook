@@ -26,7 +26,8 @@ Platform packages:
 - Neutral design, adapted through CSS custom properties; light and dark variant
 - German and English labels, following the closest `lang` attribute
 - Deep links such as `#seite-12`
-- No external requests; StPageFlip 2.0.7 (MIT) is bundled
+- No external requests; StPageFlip 2.0.7 (MIT) is bundled, patched so its render loop stops when a
+  viewer is destroyed (see `bin/build-assets.sh`)
 
 ## Requirements
 

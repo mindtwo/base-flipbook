@@ -276,7 +276,11 @@
     this.destroyed = true;
     this.cleanup.forEach(function (remove) { remove(); });
     this.cleanup = [];
-    if (this.pageFlip) this.pageFlip.destroy();
+    if (this.pageFlip) {
+      // Ends the render loop; StPageFlip's own destroy() leaves it running (patched, see build-assets.sh)
+      this.pageFlip.getRender().stopped = true;
+      this.pageFlip.destroy();
+    }
   };
 
   Flipbook.prototype.buildTextSection = function () {
