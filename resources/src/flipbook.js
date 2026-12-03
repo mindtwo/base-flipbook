@@ -353,7 +353,9 @@
   };
 
   var SELECTOR = '.mt-flipbook[data-flipbook-src]';
-  var lastOptions;
+  // Options of explicit init() calls, by flipbook id. A copy of the node made by a framework keeps
+  // the id, so it is restarted with the same options; other flipbooks do not get them.
+  var optionsById = new Map();
 
   function isBound(node) {
     return instances.some(function (flipbook) { return flipbook.root === node && !flipbook.destroyed; });
@@ -366,6 +368,9 @@
     node.querySelectorAll(':scope > .mt-flipbook__stage, :scope > .mt-flipbook__controls, :scope > .mt-flipbook__progress, :scope > .mt-flipbook__sr, :scope > .mt-flipbook__error')
       .forEach(function (child) { child.remove(); });
     node.classList.remove('is-loading', 'is-ready', 'has-error');
+    // The new viewer starts with the text version closed, so its toggle state matches
+    var text = node.querySelector('[data-flipbook-text]');
+    if (text) text.hidden = true;
   }
 
   // Destroys the viewers whose node is no longer on the page
@@ -378,12 +383,12 @@
   }
 
   function init(scope, options) {
-    if (options) lastOptions = options;
     (scope || document).querySelectorAll(SELECTOR).forEach(function (node) {
       if (isBound(node)) return;
       reset(node);
       node.setAttribute('data-flipbook-ready', '');
-      var flipbook = new Flipbook(node, options || lastOptions);
+      var flipbook = new Flipbook(node, options || optionsById.get(node.id));
+      if (options) optionsById.set(flipbook.id, options);
       instances.push(flipbook);
       flipbook.load();
     });
@@ -395,6 +400,7 @@
     instances = instances.filter(function (flipbook) {
       if (flipbook.root.isConnected && scope && !scope.contains(flipbook.root)) return true;
       flipbook.destroy();
+      optionsById.delete(flipbook.id);
       return false;
     });
   }
@@ -417,6 +423,12 @@
     return node.nodeType === 1 && (node.matches(SELECTOR) || node.querySelector(SELECTOR) !== null);
   }
 
+  function hasDetached() {
+    return instances.some(function (flipbook) { return !flipbook.root.isConnected; });
+  }
+
+  // Reacts to flipbooks that appear (start them) and to viewers whose node left the page
+  // (destroy them), also when nothing new is added in their place.
   function watch() {
     if (!window.MutationObserver) return;
     new MutationObserver(function (records) {
@@ -425,6 +437,7 @@
         for (var j = 0; j < added.length; j++) {
           if (containsFlipbook(added[j])) { schedule(); return; }
         }
+        if (records[i].removedNodes.length && hasDetached()) { schedule(); return; }
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
   }
