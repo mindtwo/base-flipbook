@@ -7,15 +7,21 @@ use Mindtwo\Flipbook\Manifest;
 use Mindtwo\Flipbook\Poppler;
 
 beforeEach(function () {
+    // Set before the skip: afterEach also runs for skipped tests, and an empty prefix would
+    // glob the working directory
+    $this->target = sys_get_temp_dir().'/mt-flipbook-cli-'.bin2hex(random_bytes(4));
+
     if (! (new Poppler)->available()) {
         $this->markTestSkipped('poppler-utils are not installed.');
     }
-
-    $this->target = sys_get_temp_dir().'/mt-flipbook-cli-'.bin2hex(random_bytes(4));
 });
 
 afterEach(function () {
-    foreach (glob(($this->target ?? '').'*') ?: [] as $path) {
+    if (! isFlipbookTempPath($this->target ?? null)) {
+        return;
+    }
+
+    foreach (glob($this->target.'*') ?: [] as $path) {
         Builder::deleteDirectory($path);
     }
 });

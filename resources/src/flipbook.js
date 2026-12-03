@@ -18,6 +18,10 @@
 (function () {
   'use strict';
 
+  // Loaded twice (e.g. by a platform package and a theme): the first copy runs the page alone,
+  // otherwise both would build a viewer into every flipbook
+  if (window.MtFlipbook) return;
+
   var ICONS = {
     prev: '<path d="M14.5 6l-6 6 6 6"/>',
     next: '<path d="M9.5 6l6 6-6 6"/>',
@@ -90,18 +94,28 @@
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
+  var SELECTOR = '.mt-flipbook[data-flipbook-src]';
   var instanceCount = 0;
   var instances = [];
+
+  // Gives root an id unless it has one. The id follows the document order, so a node that a
+  // framework re-renders without the id gets the same one again: its options and deep links stay.
+  function ensureId(root) {
+    if (root.id) return root.id;
+    var id = 'mt-flipbook-' + (Array.prototype.indexOf.call(document.querySelectorAll(SELECTOR), root) + 1);
+    var taken = document.getElementById(id);
+    root.id = taken && taken !== root ? id + '-' + (++instanceCount) : id;
+    return root.id;
+  }
 
   function Flipbook(root, options) {
     this.root = root;
     this.options = options || {};
     this.labels = Object.assign({}, labelsFor(root), this.options.labels || {});
-    this.id = root.id || ('mt-flipbook-' + (++instanceCount));
-    root.id = this.id;
+    this.id = ensureId(root);
     // First flipbook on a page gets short deep links (#seite-12), others use their id. The document
     // order decides, not a counter, so this also holds after navigating in a single-page app.
-    var first = document.querySelector('.mt-flipbook[data-flipbook-src]') === root;
+    var first = document.querySelector(SELECTOR) === root;
     this.hashKey = root.dataset.hashKey || (first ? 'seite' : this.id + '-seite');
     this.reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cleanup = [];
@@ -126,6 +140,7 @@
         self.build();
       })
       .catch(function (err) {
+        if (self.destroyed) return;
         var header = self.header(self.root.dataset.title || '');
         self.root.classList.remove('is-loading');
         self.root.classList.add('has-error');
@@ -158,7 +173,7 @@
     var header = this.header(root.dataset.title || data.title || '');
 
     // Stage with the book and side arrows (mouse/touch; keyboard users use the toolbar)
-    var stage = el('div', { 'class': 'mt-flipbook__stage', tabindex: '0', role: 'region', 'aria-label': L.stage });
+    var stage = this.stage = el('div', { 'class': 'mt-flipbook__stage', tabindex: '0', role: 'region', 'aria-label': L.stage });
     var wrap = el('div', { 'class': 'mt-flipbook__book-wrap' });
     var book = el('div', { 'class': 'mt-flipbook__book', 'aria-hidden': 'true' });
     wrap.appendChild(book); stage.appendChild(wrap);
@@ -237,7 +252,8 @@
     this.sideNext.addEventListener('click', function () { self.pageFlip.flipNext(); });
     this.gotoInput.addEventListener('focus', function () { self.gotoInput.select(); });
     this.gotoInput.addEventListener('change', function () { self.goTo(parseInt(self.gotoInput.value, 10) || 1); });
-    root.addEventListener('keydown', function (e) {
+    // Through listen(): the root can outlive this viewer and get a new one
+    this.listen(root, 'keydown', function (e) {
       if (e.target.closest('input, textarea, select, [data-flipbook-text]')) return;
       if (e.key === 'ArrowRight') { self.pageFlip.flipNext(); e.preventDefault(); }
       if (e.key === 'ArrowLeft') { self.pageFlip.flipPrev(); e.preventDefault(); }
@@ -274,7 +290,11 @@
     this.destroyed = true;
     this.cleanup.forEach(function (remove) { remove(); });
     this.cleanup = [];
-    if (this.pageFlip) this.pageFlip.destroy();
+    if (this.pageFlip) {
+      // Ends the render loop; StPageFlip's own destroy() leaves it running (patched, see build-assets.sh)
+      this.pageFlip.getRender().stopped = true;
+      this.pageFlip.destroy();
+    }
   };
 
   Flipbook.prototype.buildTextSection = function () {
@@ -352,10 +372,62 @@
     h.focus({ preventScroll: true });
   };
 
+  // Options of explicit init() calls, by flipbook id. A node that a framework copied or re-rendered
+  // keeps or regains the id (ensureId), so it restarts with the same options; others do not get them.
+  var optionsById = new Map();
+
+  function isBound(node) {
+    return instances.some(function (flipbook) { return flipbook.root === node && !flipbook.destroyed; });
+  }
+
+  // Removes what an earlier viewer built in node. Frameworks that render the page from its HTML
+  // (Vue 2 mounting on an in-DOM template, for example) copy the node in that state, but without
+  // the viewer behind it.
+  function reset(node) {
+    node.querySelectorAll(':scope > .mt-flipbook__stage, :scope > .mt-flipbook__controls, :scope > .mt-flipbook__progress, :scope > .mt-flipbook__sr, :scope > .mt-flipbook__error')
+      .forEach(function (child) { child.remove(); });
+    node.classList.remove('is-loading', 'is-ready', 'has-error');
+    // The new viewer starts with the text version closed, so its toggle state matches
+    var text = node.querySelector('[data-flipbook-text]');
+    if (text) text.hidden = true;
+  }
+
+  // A viewer is live while its node is on the page and still holds what the viewer built. Morphing
+  // (Livewire, Alpine morph) keeps the node but removes the built parts.
+  function isLive(flipbook) {
+    return flipbook.root.isConnected && (!flipbook.stage || flipbook.root.contains(flipbook.stage));
+  }
+
+  // Destroys the viewers that are no longer live, so init() can start their nodes again
+  function prune() {
+    instances = instances.filter(function (flipbook) {
+      if (isLive(flipbook)) return true;
+      flipbook.destroy();
+      return false;
+    });
+  }
+
+  // Destroys the viewer of node, if any
+  function release(node) {
+    instances = instances.filter(function (flipbook) {
+      if (flipbook.root !== node) return true;
+      flipbook.destroy();
+      return false;
+    });
+  }
+
   function init(scope, options) {
-    (scope || document).querySelectorAll('.mt-flipbook[data-flipbook-src]:not([data-flipbook-ready])').forEach(function (node) {
+    (scope || document).querySelectorAll(SELECTOR).forEach(function (node) {
+      // Explicit options rebuild a running viewer: the observer may have started it first
+      if (isBound(node)) {
+        if (!options) return;
+        release(node);
+      }
+      reset(node);
+      // Marker for styles and integrations only; whether a node runs is decided by isBound()
       node.setAttribute('data-flipbook-ready', '');
-      var flipbook = new Flipbook(node, options);
+      var flipbook = new Flipbook(node, options || optionsById.get(ensureId(node)));
+      if (options) optionsById.set(flipbook.id, options);
       instances.push(flipbook);
       flipbook.load();
     });
@@ -367,12 +439,55 @@
     instances = instances.filter(function (flipbook) {
       if (flipbook.root.isConnected && scope && !scope.contains(flipbook.root)) return true;
       flipbook.destroy();
+      optionsById.delete(flipbook.id);
       return false;
     });
   }
 
+  // Starts flipbooks that appear after the first run: markup replaced by a framework after this
+  // script ran (Vue, Alpine, Livewire morphing) or loaded later. Batched into one run per task.
+  var scheduled = false;
+
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(function () {
+      scheduled = false;
+      prune();
+      init();
+    }, 0);
+  }
+
+  function containsFlipbook(node) {
+    return node.nodeType === 1 && (node.matches(SELECTOR) || node.querySelector(SELECTOR) !== null);
+  }
+
+  function hasStale() {
+    return instances.some(function (flipbook) { return !isLive(flipbook); });
+  }
+
+  // Reacts to flipbooks that appear (start them), to viewers whose node left the page (destroy
+  // them) and to nodes a morph emptied (start them again), also when nothing new is added.
+  function watch() {
+    if (!window.MutationObserver) return;
+    new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var added = records[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          if (containsFlipbook(added[j])) { schedule(); return; }
+        }
+        if (records[i].removedNodes.length && hasStale()) { schedule(); return; }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
   window.MtFlipbook = { init: init, destroy: destroy, Flipbook: Flipbook };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); });
-  else init();
+  function start() {
+    init();
+    watch();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
