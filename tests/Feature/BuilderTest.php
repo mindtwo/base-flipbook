@@ -19,6 +19,10 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    if (! isFlipbookTempPath($this->target ?? null)) {
+        return;
+    }
+
     Builder::deleteDirectory($this->target);
     is_file($this->target.'-tool') && unlink($this->target.'-tool');
 });

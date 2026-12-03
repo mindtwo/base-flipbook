@@ -17,6 +17,10 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    if (! isFlipbookTempPath($this->target ?? null)) {
+        return;
+    }
+
     foreach (glob($this->target.'*') ?: [] as $path) {
         Builder::deleteDirectory($path);
     }
